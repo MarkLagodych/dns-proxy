@@ -9,27 +9,27 @@ import sys
 from datetime import datetime
 
 
-_NO_VALUE = "-"
+_NO_VALUE = '-'
 
 
 def _format_timestamp(timestamp: datetime) -> str:
-    return timestamp.astimezone().isoformat(timespec="seconds")
+    return timestamp.astimezone().isoformat(timespec='seconds')
 
 
 def _remove_zone_index(host: str) -> str:
-    return host.split("%")[0]
+    return host.split('%')[0]
 
 
 def _format_client(host: str, port: int) -> str:
     address = ipaddress.ip_address(_remove_zone_index(host))
 
     if isinstance(address, ipaddress.IPv4Address):
-        return f"{address}:{port}"
+        return f'{address}:{port}'
 
     if address.ipv4_mapped is not None:
-        return f"{address.ipv4_mapped}:{port}"
+        return f'{address.ipv4_mapped}:{port}'
 
-    return f"[{address}]:{port}"
+    return f'[{address}]:{port}'
 
 
 def _format_qname(name: dns.name.Name | None) -> str:
@@ -46,7 +46,7 @@ def _format_qtype(qtype: dns.rdatatype.RdataType | None) -> str:
     try:
         return dns.rdatatype.to_text(qtype)
     except Exception:
-        return f"TYPE{qtype}"
+        return f'TYPE{qtype}'
 
 
 def _format_rcode(rcode: dns.rcode.Rcode | None) -> str:
@@ -56,7 +56,7 @@ def _format_rcode(rcode: dns.rcode.Rcode | None) -> str:
     try:
         return dns.rcode.to_text(rcode)
     except Exception:
-        return f"RCODE{rcode}"
+        return f'RCODE{rcode}'
 
 
 def _format_verdict(verdict: Verdict) -> str:
@@ -80,7 +80,7 @@ def _build_log_line(
         _format_verdict(verdict),
         _format_rcode(rcode),
     ]
-    return " ".join(fields) + "\n"
+    return ' '.join(fields) + '\n'
 
 
 def _write_log_line(line: str):

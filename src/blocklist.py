@@ -9,58 +9,66 @@ _MAX_NAME_LEN = 253  # excluding the optional trailing dot
 _MAX_LABELS = 127
 _MAX_LABEL_LEN = 63
 
-_WHITESPACE_CHARS = " \t\r\n\f\v"
-_WHITESPACE_RE = re.compile(r"[ \t\r\n\f\v]+")
-_LABEL_RE = re.compile(r"[A-Za-z0-9_-]+")
+_WHITESPACE_CHARS = ' \t\r\n\f\v'
+_WHITESPACE_RE = re.compile(r'[ \t\r\n\f\v]+')
+_LABEL_RE = re.compile(r'[A-Za-z0-9_-]+')
 
 # IPv4 addresses that must be ignored
-_NUMERIC_RE = re.compile(r"[0-9.]+")
+_NUMERIC_RE = re.compile(r'[0-9.]+')
 
 # hosts(5) header names that must be ignored
 _HOST_NAMES = {
-    "localhost", "localhost.localdomain", "local", "broadcasthost",
-    "ip6-localhost", "ip6-loopback", "ip6-localnet", "ip6-mcastprefix",
-    "ip6-allnodes", "ip6-allrouters", "ip6-allhosts",
+    'localhost',
+    'localhost.localdomain',
+    'local',
+    'broadcasthost',
+    'ip6-localhost',
+    'ip6-loopback',
+    'ip6-localnet',
+    'ip6-mcastprefix',
+    'ip6-allnodes',
+    'ip6-allrouters',
+    'ip6-allhosts',
 }
 
 
 def _split_tokens(line: str) -> list[str]:
-    line = line.split("#")[0]
+    line = line.split('#')[0]
     line = line.strip(_WHITESPACE_CHARS)
     tokens = _WHITESPACE_RE.split(line)
     return list(filter(lambda s: len(s) > 0, tokens))
 
 
 def _validate_domain_name(domain: str) -> str | None:
-    """Returns None on success, or an error message on failure"""
+    '''Returns None on success, or an error message on failure'''
 
     if len(domain) == 0:
-        return "empty"
+        return 'empty'
 
     if len(domain) > _MAX_NAME_LEN:
-        return f"name too long, max allowed {_MAX_NAME_LEN}"
+        return f'name too long, max allowed {_MAX_NAME_LEN}'
 
-    labels = domain.split(".")
+    labels = domain.split('.')
 
     if len(labels) > _MAX_LABELS:
-        return f"too many domain labels, max allowed {_MAX_LABELS}"
+        return f'too many domain labels, max allowed {_MAX_LABELS}'
 
     for label in labels:
         if len(label) == 0:
-            return "empty domain label"
+            return 'empty domain label'
 
         if len(label) > _MAX_LABEL_LEN:
-            return f"domain label too long, max allowed {_MAX_LABEL_LEN}"
+            return f'domain label too long, max allowed {_MAX_LABEL_LEN}'
 
         if not _LABEL_RE.fullmatch(label):
-            return "domain label must consist of alphanums, `-`, and `_` only"
+            return 'domain label must consist of alphanums, `-`, and `_` only'
 
     return None
 
 
 def _should_ignore_first_token(token: str) -> bool:
     # Ignore IPv6 (only as the first token!)
-    return ":" in token
+    return ':' in token
 
 
 def _should_ignore_token(token: str) -> bool:
@@ -69,7 +77,7 @@ def _should_ignore_token(token: str) -> bool:
 
 
 def _strip_last_dot(domain: str) -> str:
-    if domain.endswith("."):
+    if domain.endswith('.'):
         return domain[:-1]
 
     return domain
@@ -79,19 +87,19 @@ class Blocklist:
     def __init__(self, entries: Iterable[str] = ()):
         self.entries = set(entries)
 
-    def union(self, other: "Blocklist") -> "Blocklist":
+    def union(self, other: 'Blocklist') -> 'Blocklist':
         return Blocklist(self.entries | other.entries)
 
     @staticmethod
-    def load(file_path: str) -> "Blocklist":
+    def load(file_path: str) -> 'Blocklist':
         try:
             with open(file_path) as f:
                 return Blocklist.parse(f.read(), file_path)
         except (OSError, UnicodeDecodeError) as e:
-            raise ConfigParseError(file_path, 0, f"file read error: {e}")
+            raise ConfigParseError(file_path, 0, f'file read error: {e}')
 
     @staticmethod
-    def parse(source: str, file: str = "<string>") -> "Blocklist":
+    def parse(source: str, file: str = '<string>') -> 'Blocklist':
         entries = set()
 
         for lineno, line in enumerate(source.splitlines(), 1):
@@ -120,7 +128,7 @@ class Blocklist:
             err = _validate_domain_name(domain)
             if err is not None:
                 raise ConfigParseError(
-                    file, lineno, f"invalid domain name {token}: {err}"
+                    file, lineno, f'invalid domain name {token}: {err}'
                 )
 
             domain = domain.lower()
@@ -128,13 +136,13 @@ class Blocklist:
             entries.add(domain)
 
     def is_blocked(self, domain: str) -> bool:
-        return self.is_blocked_labels(domain.split("."))
+        return self.is_blocked_labels(domain.split('.'))
 
     def is_blocked_labels(self, labels: Sequence[str]) -> bool:
         labels = [l.lower() for l in labels]
 
         for i in reversed(range(len(labels))):
-            if ".".join(labels[i:]) in self.entries:
+            if '.'.join(labels[i:]) in self.entries:
                 return True
 
         return False
