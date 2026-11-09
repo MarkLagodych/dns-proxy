@@ -1,8 +1,6 @@
 from .config_parse_error import ConfigParseError
 
-import os
 import re
-import string
 from typing import Iterable, Sequence
 
 _MAX_NAME_LEN = 253  # excluding the optional trailing dot

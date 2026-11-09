@@ -2,9 +2,20 @@ from os import EX_USAGE
 
 from argparse import ArgumentParser, ArgumentTypeError
 
-from sys import stderr
 from ipaddress import ip_address
 from urllib.parse import urlparse
+from dataclasses import dataclass
+
+
+@dataclass
+class Args:
+    upstream: str
+    port: int
+    address: str | None
+    zone_files: list[str]
+    blocklist_files: list[str]
+    timeout: int
+    insecure: bool
 
 
 def integer_between(minimum: int, maximum: int):
@@ -43,7 +54,7 @@ def address(value: str) -> str:
         raise ArgumentTypeError('must be an IP v4/v6 address') from error
 
 
-def parse_args():
+def parse_args() -> Args:
     parser = ArgumentParser(
         prog='isa-dnsproxy', description='DNS Proxy',
     )
@@ -97,4 +108,13 @@ def parse_args():
     args.address = (args.address or [None])[0]
     args.timeout = (args.timeout or [3])[0]
     args.insecure = bool(args.insecure)
-    return args
+
+    return Args(
+        upstream=args.upstream,
+        port=args.port,
+        address=args.address,
+        zone_files=args.zone,
+        blocklist_files=args.blocklist,
+        timeout=args.timeout,
+        insecure=args.insecure,
+    )
