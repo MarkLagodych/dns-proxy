@@ -7,6 +7,8 @@ import dns.message
 import asyncio
 import os
 
+from socket import socket
+
 
 class DnsProxy():
     def __init__(self, args: Args, blocklist: Blocklist):
@@ -18,21 +20,20 @@ class DnsProxy():
 
     async def run(self):
 
-        address = self.args.address
-        if address is None:
-            address = ''  # Bind to all interfaces
-
         loop = asyncio.get_running_loop()
+
         self._tcp_server = await asyncio.start_server(
             self._handle_tcp_request,
-            host=address,
+            host=self.args.address,
             port=self.args.port,
         )
 
         self._udp_transport, _ = await loop.create_datagram_endpoint(
             self._create_udp_protocol,
-            local_addr=(address, self.args.port),
+            local_addr=(self.args.address, self.args.port),  # type: ignore
         )
+
+        self._log_listening()
 
         try:
             await self._stop_event.wait()
@@ -42,6 +43,27 @@ class DnsProxy():
             self._udp_transport.close()
             self._tcp_server = None
             self._udp_transport = None
+
+    def _log_listening(self):
+        if self._tcp_server is not None:
+            for socket in self._tcp_server.sockets:
+                self._log_listening_socket(socket)
+
+        if self._udp_transport is not None:
+            # FIXME Implement a custom UDP wrapper that exposes all sockets
+            self._log_listening_socket(
+                self._udp_transport.get_extra_info('socket'))
+
+    def _log_listening_socket(self, socket: socket):
+        name = socket.getsockname()
+
+        addr = name[0]
+        port = name[1]
+
+        if ':' in addr:
+            addr = f'[{addr}]'
+
+        print(f'listening on {addr}:{port}')
 
     def stop(self):
         self._stop_event.set()
