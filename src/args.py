@@ -1,4 +1,4 @@
-from .errors import EX_USAGE
+from os import EX_USAGE
 
 from argparse import ArgumentParser, ArgumentTypeError
 
