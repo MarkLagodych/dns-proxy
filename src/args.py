@@ -7,12 +7,6 @@ from ipaddress import ip_address
 from urllib.parse import urlparse
 
 
-class _ArgParser(ArgumentParser):
-    def error(self, message):
-        self.print_usage(stderr)
-        self.exit(EX_USAGE, f"Error: {message}\n")
-
-
 def integer_between(minimum: int, maximum: int):
     def parse(value):
         try:
@@ -50,7 +44,9 @@ def address(value: str) -> str:
 
 
 def parse_args():
-    parser = _ArgParser(prog='isa-dnsproxy', description="ISA Project")
+    parser = ArgumentParser(
+        prog='isa-dnsproxy', description="DNS Proxy",
+    )
 
     parser.add_argument(
         "-u", "--upstream", required=True, type=url, action="append"
