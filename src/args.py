@@ -1,5 +1,3 @@
-import argparse
-
 from .errors import EX_USAGE
 
 from argparse import ArgumentParser, ArgumentTypeError
@@ -48,9 +46,7 @@ def address(value: str) -> str:
     try:
         return str(ip_address(value))
     except ValueError as error:
-        raise ArgumentTypeError(
-            "must be a literal IPv4 or IPv6 address"
-        ) from error
+        raise ArgumentTypeError("must be an IP v4/v6 address") from error
 
 
 def parse_args():
