@@ -15,7 +15,7 @@ class DnsProxy():
     def __init__(self, args: Args, blocklist: Blocklist):
         self._args = args
         self._blocklist = blocklist
-        self._stop_event = asyncio.Event()
+
         self._tcp_server: asyncio.Server | None = None
         self._udp_transport: asyncio.DatagramTransport | None = None
 
@@ -23,6 +23,8 @@ class DnsProxy():
 
         # Running tasks that serve TCP/UDP requests.
         self._tasks: set[asyncio.Task] = set()
+
+        self._stop_event = asyncio.Event()
 
         # Guards against multiple stop() calls.
         # The server can be stopped only once.
@@ -124,7 +126,7 @@ class DnsProxy():
 
     async def _handle_udp_request(self, data: bytes, address: tuple[str, int]):
         if self._is_stopping:
-            # UDP transport is connectionless, so it cannot be explicitly
+            # _udp_transport is connectionless, so it cannot be explicitly
             # prevented from receiving new requests. Just ignore them.
             return
 
@@ -161,25 +163,3 @@ class DnsProxy():
                 await writer.wait_closed()
             except Exception as e:
                 debug(f"Error closing TCP connection: {e}")
-
-    async def _forward_query(
-        self, query: dns.message.Message
-    ) -> dns.message.Message:
-        '''Raises dns.exception.Timeout if the query times out.'''
-
-        return await dns.asyncquery.https(
-            query,
-            where=self._args.upstream,
-            timeout=self._args.timeout,
-            verify=self._get_dns_https_verification(),
-        )
-
-    def _get_dns_https_verification(self) -> bool | str:
-        if self._args.insecure:
-            return False  # Disable certificate verification
-
-        ssl_cert_file = os.environ.get('SSL_CERT_FILE')
-        if ssl_cert_file is not None:
-            return ssl_cert_file
-
-        return True  # Use system trust store
