@@ -1,11 +1,12 @@
 from .args import parse_args, Args
 from .blocklist import Blocklist
 from .dns_proxy import DnsProxy
+from .utils import ServerStartupError
 
 import asyncio
 import signal
 
-from os import EX_CONFIG, EX_USAGE
+from os import EX_CONFIG, EX_UNAVAILABLE, EX_USAGE
 from sys import stderr
 
 
@@ -45,9 +46,10 @@ def main():
 
     try:
         asyncio.run(run_async(proxy))
-    except Exception as e:
-        print(f"Error: {e}", file=stderr)
-        exit(0)
+    except ServerStartupError as e:
+        print(f"Startup error: {e}", file=stderr)
+        exit(EX_UNAVAILABLE)
+    # Let unhandled exceptions crash the app. Python will exit(1) in that case
 
 
 async def run_async(proxy: DnsProxy):

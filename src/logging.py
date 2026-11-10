@@ -5,8 +5,9 @@ import dns.rcode
 import dns.name
 
 import ipaddress
-import sys
 import os
+import sys
+from socket import socket
 from datetime import datetime
 
 
@@ -106,3 +107,22 @@ def log_query(
 def debug(s):
     if _ENABLE_DEBUG:
         print(f'DEBUG: {s}', file=sys.stderr, flush=True)
+
+
+def error(s):
+    try:
+        print(f'ERROR: {s}', file=sys.stderr, flush=True)
+    except (OSError, ValueError):
+        pass
+
+
+def log_listening_socket(socket: socket):
+    name = socket.getsockname()
+
+    addr = name[0]
+    port = name[1]
+
+    if ':' in addr:
+        addr = f'[{addr}]'
+
+    print(f'listening on {addr}:{port}', file=sys.stderr, flush=True)

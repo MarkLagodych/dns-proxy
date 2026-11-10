@@ -21,5 +21,9 @@ class ConfigParseError(Exception):
         return f'{self.file}:{self.line}: {self.message}'
 
 
-class StartupError(Exception):
+class ServerStartupError(Exception):
+    '''
+    Raised when the DNS proxy fails to start its server part,
+    i.e. to create the TCP and UDP sockets.
+    '''
     pass

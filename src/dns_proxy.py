@@ -1,16 +1,14 @@
 from .args import Args
 from .blocklist import Blocklist
 from .udp_server import start_udp_server
-from .utils import StartupError
+from .utils import ServerStartupError
+from .logging import debug, log_listening_socket
 
 import dns.asyncquery
 import dns.message
 
 import asyncio
 import os
-import sys
-
-from socket import socket
 
 
 class DnsProxy():
@@ -38,9 +36,12 @@ class DnsProxy():
             if self._tcp_server is not None:
                 self._tcp_server.close()
 
-            raise StartupError(f"Failed to start server: {e}") from e
+            raise ServerStartupError(f"Failed to start server: {e}") from e
 
-        self._log_listening()
+        for socket in self._tcp_server.sockets:
+            log_listening_socket(socket)
+
+        log_listening_socket(self._udp_transport.get_extra_info('socket'))
 
         try:
             await self._stop_event.wait()
@@ -50,28 +51,6 @@ class DnsProxy():
             self._udp_transport.close()
             self._tcp_server = None
             self._udp_transport = None
-
-    def _log_listening(self):
-        assert self._tcp_server is not None
-        assert self._udp_transport is not None
-
-        for socket in self._tcp_server.sockets:
-            self._log_listening_socket(socket)
-
-        self._log_listening_socket(
-            self._udp_transport.get_extra_info('socket')
-        )
-
-    def _log_listening_socket(self, socket: socket):
-        name = socket.getsockname()
-
-        addr = name[0]
-        port = name[1]
-
-        if ':' in addr:
-            addr = f'[{addr}]'
-
-        print(f'listening on {addr}:{port}', file=sys.stderr, flush=True)
 
     def stop(self):
         self._stop_event.set()
@@ -87,8 +66,11 @@ class DnsProxy():
         try:
             pass
         finally:
-            writer.close()
-            await writer.wait_closed()
+            try:
+                writer.close()
+                await writer.wait_closed()
+            except Exception as e:
+                debug(f"Error closing TCP connection: {e}")
 
     async def _forward_query(
         self, query: dns.message.Message
