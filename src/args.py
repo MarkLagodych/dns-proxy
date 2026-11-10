@@ -9,13 +9,26 @@ from dataclasses import dataclass
 
 @dataclass
 class Args:
+    # Upstream DNS server URL
     upstream: str
-    port: int
-    address: str | None
-    zone_files: list[str]
-    blocklist_files: list[str]
+
+    # Upstream request timeout in whole seconds
     timeout: int
+
+    # Allow insecure upstream connections
     insecure: bool
+
+    # This DNS proxy port
+    port: int
+
+    # This DNS proxy address (IP v4/v6) or None for all local addresses
+    address: str | None
+
+    # Local zone file paths
+    zone_files: list[str]
+
+    # Blocklist file paths
+    blocklist_files: list[str]
 
 
 def integer_between(minimum: int, maximum: int):

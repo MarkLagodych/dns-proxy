@@ -3,12 +3,14 @@ from .blocklist import Blocklist
 from .udp_server import start_udp_server
 from .utils import ServerStartupError
 from .logging import debug, log_listening_socket
-
-import dns.asyncquery
-import dns.message
+from .dns_utils import DnsUpstream, DnsTooManyRequests
 
 import asyncio
-import os
+
+
+_MAX_UPSTREAM_REQUESTS = 64
+_TCP_CONN_IDLE_TIMEOUT = 10.0  # seconds
+_TCP_CONN_CLOSE_TIMEOUT = 0.5  # seconds
 
 
 class DnsProxy():
@@ -29,6 +31,13 @@ class DnsProxy():
         # Guards against multiple stop() calls.
         # The server can be stopped only once.
         self._is_stopping = False
+
+        self._upstream = DnsUpstream(
+            url=args.upstream,
+            timeout=args.timeout,
+            insecure=args.insecure,
+            max_requests=_MAX_UPSTREAM_REQUESTS,
+        )
 
     async def run(self):
         self._startup_task = asyncio.current_task()
@@ -137,6 +146,8 @@ class DnsProxy():
         except asyncio.CancelledError:
             # TODO graceful shutdown, send SERVFAIL to the client
             pass
+        except (BrokenPipeError, ConnectionResetError) as e:
+            debug(f"UDP connection from {address} closed by client: {e}")
         except Exception as e:
             debug(f"Error handling UDP request from {address}: {e}")
         finally:
@@ -150,16 +161,29 @@ class DnsProxy():
         self._register_current_task()
 
         try:
-            pass  # TODO
+            while True:
+                prefix = await asyncio.wait_for(
+                    reader.readexactly(2), timeout=_TCP_CONN_IDLE_TIMEOUT
+                )
+            # TODO
+
         except asyncio.CancelledError:
+
             # TODO graceful shutdown, send SERVFAIL to the client
             pass
+
+        except (BrokenPipeError, ConnectionResetError) as e:
+            debug(f"TCP connection from {peer} closed by client: {e}")
+        except asyncio.TimeoutError as e:
+            debug(f"TCP request from {peer} timed out: {e}")
         except Exception as e:
             debug(f"Error handling TCP request from {peer}: {e}")
         finally:
             self._unregister_current_task()
             try:
                 writer.close()
-                await writer.wait_closed()
+                await asyncio.wait_for(
+                    writer.wait_closed(), timeout=_TCP_CONN_CLOSE_TIMEOUT
+                )
             except Exception as e:
                 debug(f"Error closing TCP connection: {e}")
