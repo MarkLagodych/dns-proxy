@@ -1,4 +1,4 @@
-from .config_parse_error import ConfigParseError
+from .utils import ConfigParseError
 
 import re
 from typing import Iterable, Sequence

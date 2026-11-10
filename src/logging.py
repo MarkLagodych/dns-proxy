@@ -6,10 +6,13 @@ import dns.name
 
 import ipaddress
 import sys
+import os
 from datetime import datetime
 
 
 _NO_VALUE = '-'
+
+_ENABLE_DEBUG = os.environ.get('DEBUG_ISA_DNS_PROXY', '0') == '1'
 
 
 def _format_timestamp(timestamp: datetime) -> str:
@@ -63,7 +66,7 @@ def _format_verdict(verdict: Verdict) -> str:
     return verdict.value
 
 
-def _build_log_line(
+def _format_log_line(
     timestamp: datetime,
     host: str,
     port: int,
@@ -72,23 +75,14 @@ def _build_log_line(
     verdict: Verdict,
     rcode: dns.rcode.Rcode | None,
 ) -> str:
-    fields = [
+    return ' '.join([
         _format_timestamp(timestamp),
         _format_client(host, port),
         _format_qname(name),
         _format_qtype(qtype),
         _format_verdict(verdict),
         _format_rcode(rcode),
-    ]
-    return ' '.join(fields) + '\n'
-
-
-def _write_log_line(line: str):
-    try:
-        sys.stdout.write(line)
-        sys.stdout.flush()
-    except (OSError, ValueError):
-        pass
+    ])
 
 
 def log_query(
@@ -99,7 +93,16 @@ def log_query(
     verdict: Verdict,
     rcode: dns.rcode.Rcode | None,
 ):
-    line = _build_log_line(
+    line = _format_log_line(
         datetime.now(), host, port, name, qtype, verdict, rcode
     )
-    _write_log_line(line)
+
+    try:
+        print(line, flush=True)
+    except (OSError, ValueError):
+        pass
+
+
+def debug(s):
+    if _ENABLE_DEBUG:
+        print(f'DEBUG: {s}', file=sys.stderr, flush=True)

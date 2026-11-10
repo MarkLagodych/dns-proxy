@@ -56,6 +56,8 @@ async def run_async(proxy: DnsProxy):
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, proxy.stop)
 
+    loop.add_signal_handler(signal.SIGPIPE, lambda: None)
+
     return await proxy.run()
 
 
