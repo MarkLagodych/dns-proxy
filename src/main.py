@@ -32,7 +32,7 @@ def read_blocklist(blocklist_files: list[str]) -> Blocklist:
             error(str(e))
             exit(EX_CONFIG)
 
-        total = total.union(blocklist)
+        total |= blocklist
 
     return total
 

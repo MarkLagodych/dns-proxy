@@ -108,6 +108,8 @@ class DnsProxy():
 
     async def _handle_udp_request(self, data: bytes, address: tuple[str, int]):
         if self._is_stopping:
+            # UDP transport is connectionless, so it cannot be explicitly
+            # prevented from receiving new requests. Just ignore them.
             return
 
         self._register_current_task()

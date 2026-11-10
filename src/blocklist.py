@@ -88,6 +88,16 @@ class Blocklist:
     def union(self, other: 'Blocklist') -> 'Blocklist':
         return Blocklist(self.entries | other.entries)
 
+    def __or__(self, other: 'Blocklist') -> 'Blocklist':
+        return self.union(other)
+
+    def update(self, other: 'Blocklist') -> None:
+        self.entries |= other.entries
+
+    def __ior__(self, other: 'Blocklist') -> 'Blocklist':
+        self.update(other)
+        return self
+
     @staticmethod
     def load(file_path: str) -> 'Blocklist':
         try:
