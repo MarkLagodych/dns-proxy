@@ -30,6 +30,19 @@ class DnsProxy():
 
     async def run(self):
         self._startup_task = asyncio.current_task()
+
+        await self._startup()  # All exceptions are propagated
+
+        self._log_listening()
+
+        self._startup_task = None
+
+        try:
+            await self._stop_event.wait()
+        finally:
+            await self._shutdown()  # All exceptions are propagated
+
+    async def _startup(self):
         try:
             self._udp_transport = await start_udp_server(
                 self._handle_udp_request,
@@ -42,6 +55,7 @@ class DnsProxy():
                 host=self._args.address,
                 port=self._args.port,
             )
+
         except Exception as e:
             if self._udp_transport is not None:
                 self._udp_transport.close()
@@ -58,20 +72,23 @@ class DnsProxy():
 
             raise ServerStartupError("Server startup was cancelled")
 
+    def _log_listening(self):
+        assert self._tcp_server is not None
+        assert self._udp_transport is not None
+
         for socket in self._tcp_server.sockets:
             log_listening_socket(socket)
 
         log_listening_socket(self._udp_transport.get_extra_info('socket'))
 
-        self._startup_task = None
+    async def _shutdown(self):
+        assert self._tcp_server is not None
+        assert self._udp_transport is not None
 
-        try:
-            await self._stop_event.wait()
-        finally:
-            await self._cancel_all_tasks()
-            self._tcp_server.close()
-            await self._tcp_server.wait_closed()
-            self._udp_transport.close()
+        await self._cancel_all_tasks()
+        self._tcp_server.close()
+        await self._tcp_server.wait_closed()
+        self._udp_transport.close()
 
     def stop(self):
         if self._is_stopping:
@@ -81,7 +98,6 @@ class DnsProxy():
 
         if self._startup_task is not None:
             self._startup_task.cancel()
-            self._startup_task = None
 
         # Stop accepting new connections immediately.
         if self._tcp_server is not None:
