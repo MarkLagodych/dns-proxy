@@ -71,7 +71,7 @@ class DnsProxy():
             if self._udp_transport is not None:
                 self._udp_transport.close()
 
-            raise ServerStartupError(f"Failed to start server: {e}") from e
+            raise ServerStartupError(f'Failed to start server: {e}') from e
 
         except asyncio.CancelledError:
             if self._udp_transport is not None:
@@ -81,7 +81,7 @@ class DnsProxy():
                 self._tcp_server.close()
                 await self._tcp_server.wait_closed()
 
-            raise ServerStartupError("Server startup was cancelled")
+            raise ServerStartupError('Server startup was cancelled')
 
     def _log_listening(self):
         assert self._tcp_server is not None
@@ -143,13 +143,16 @@ class DnsProxy():
 
         try:
             pass  # TODO
+
         except asyncio.CancelledError:
+
             # TODO graceful shutdown, send SERVFAIL to the client
             pass
+
         except (BrokenPipeError, ConnectionResetError) as e:
-            debug(f"UDP connection from {address} closed by client: {e}")
+            debug(f'UDP connection from {address} closed by client: {e}')
         except Exception as e:
-            debug(f"Error handling UDP request from {address}: {e}")
+            debug(f'Error handling UDP request from {address}: {e}')
         finally:
             self._unregister_current_task()
 
@@ -165,7 +168,14 @@ class DnsProxy():
                 prefix = await asyncio.wait_for(
                     reader.readexactly(2), timeout=_TCP_CONN_IDLE_TIMEOUT
                 )
-            # TODO
+
+                length = int.from_bytes(prefix, 'big')
+
+                data = await asyncio.wait_for(
+                    reader.readexactly(length), timeout=_TCP_CONN_IDLE_TIMEOUT
+                )
+
+                # TODO
 
         except asyncio.CancelledError:
 
@@ -173,11 +183,14 @@ class DnsProxy():
             pass
 
         except (BrokenPipeError, ConnectionResetError) as e:
-            debug(f"TCP connection from {peer} closed by client: {e}")
+            debug(f'TCP connection closed by {peer}: {e}')
+        except asyncio.IncompleteReadError as e:
+            debug(
+                f'TCP connection closed mid-message by {peer}: {e}')
         except asyncio.TimeoutError as e:
-            debug(f"TCP request from {peer} timed out: {e}")
+            debug(f'TCP request from {peer} timed out: {e}')
         except Exception as e:
-            debug(f"Error handling TCP request from {peer}: {e}")
+            debug(f'Error handling TCP request from {peer}: {e}')
         finally:
             self._unregister_current_task()
             try:
@@ -186,4 +199,4 @@ class DnsProxy():
                     writer.wait_closed(), timeout=_TCP_CONN_CLOSE_TIMEOUT
                 )
             except Exception as e:
-                debug(f"Error closing TCP connection: {e}")
+                debug(f'Error closing TCP connection: {e}')
