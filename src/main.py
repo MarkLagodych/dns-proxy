@@ -2,6 +2,7 @@ from .args import parse_args, Args
 from .blocklist import Blocklist
 from .dns_proxy import DnsProxy
 from .utils import ServerStartupError
+from .logging import error
 
 import asyncio
 import signal
@@ -28,7 +29,7 @@ def read_blocklist(blocklist_files: list[str]) -> Blocklist:
         try:
             blocklist = Blocklist.load(blocklist_file)
         except Exception as e:
-            print(str(e), file=stderr)
+            error(str(e))
             exit(EX_CONFIG)
 
         total = total.union(blocklist)
@@ -47,7 +48,7 @@ def main():
     try:
         asyncio.run(run_async(proxy))
     except ServerStartupError as e:
-        print(f"Startup error: {e}", file=stderr)
+        error(f"Startup error: {e}")
         exit(EX_UNAVAILABLE)
     # Let unhandled exceptions crash the app. Python will exit(1) in that case
 
@@ -56,7 +57,7 @@ async def run_async(proxy: DnsProxy):
     loop = asyncio.get_running_loop()
 
     for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, proxy.stop)
+        loop.add_signal_handler(sig, lambda: proxy.stop())
 
     loop.add_signal_handler(signal.SIGPIPE, lambda: None)
 

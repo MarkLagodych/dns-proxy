@@ -57,6 +57,7 @@ async def start_udp_server(
 
 
 def _create_dualstack_wildcart_udp_socket(port: int) -> socket.socket:
+    sock = None
     try:
         sock = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
         sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
@@ -64,6 +65,9 @@ def _create_dualstack_wildcart_udp_socket(port: int) -> socket.socket:
         sock.bind(('::', port))
         return sock
     except OSError as e:
+        if sock is not None:
+            sock.close()
+
         raise OSError(
             f'Dual-stack IPv6 socket binding failed on port {port}: {e}'
         ) from e
