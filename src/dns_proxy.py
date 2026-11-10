@@ -142,7 +142,8 @@ class DnsProxy():
         self._register_current_task()
 
         try:
-            pass  # TODO
+            pass
+            # TODO
 
         except asyncio.CancelledError:
 
@@ -185,8 +186,7 @@ class DnsProxy():
         except (BrokenPipeError, ConnectionResetError) as e:
             debug(f'TCP connection closed by {peer}: {e}')
         except asyncio.IncompleteReadError as e:
-            debug(
-                f'TCP connection closed mid-message by {peer}: {e}')
+            debug(f'TCP connection closed mid-message by {peer}: {e}')
         except asyncio.TimeoutError as e:
             debug(f'TCP request from {peer} timed out: {e}')
         except Exception as e:
