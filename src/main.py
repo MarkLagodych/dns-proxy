@@ -1,14 +1,12 @@
 from .args import parse_args, Args
 from .blocklist import Blocklist
-from .dns_proxy import DnsProxy
-from .utils import ServerStartupError
-from .logging import error
+from .dns_proxy import DnsProxy, ServerStartupError
+from .logging import error, debug
 
 import asyncio
 import signal
 
 from os import EX_CONFIG, EX_UNAVAILABLE, EX_USAGE
-from sys import stderr
 
 
 def read_args() -> Args:
@@ -50,16 +48,16 @@ def main():
     except ServerStartupError as e:
         error(f"Startup error: {e}")
         exit(EX_UNAVAILABLE)
-    # Let unhandled exceptions crash the app. Python will exit(1) in that case
+    # Let unhandled exceptions crash the app with a full stack trace.
+    # Python will exit(1) in that case
 
 
 async def run_async(proxy: DnsProxy):
     loop = asyncio.get_running_loop()
 
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, lambda: proxy.stop())
-
-    loop.add_signal_handler(signal.SIGPIPE, lambda: None)
+    loop.add_signal_handler(signal.SIGINT, lambda: proxy.stop())
+    loop.add_signal_handler(signal.SIGTERM, lambda: proxy.stop())
+    loop.add_signal_handler(signal.SIGPIPE, lambda: debug('SIGPIPE received'))
 
     return await proxy.run()
 

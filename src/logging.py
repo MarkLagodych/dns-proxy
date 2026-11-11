@@ -16,6 +16,75 @@ _NO_VALUE = '-'
 _ENABLE_DEBUG = os.environ.get('DEBUG_ISA_DNS_PROXY', '0') == '1'
 
 
+def _log_stderr(s):
+    try:
+        print(s, file=sys.stderr, flush=True)
+    except (BrokenPipeError, OSError, ValueError):
+        pass
+
+
+def _log_stdout(s):
+    try:
+        print(s, flush=True)
+    except (BrokenPipeError, OSError, ValueError):
+        pass
+
+
+def debug(s):
+    if _ENABLE_DEBUG:
+        _log_stderr(f'DEBUG: {s}')
+
+
+def error(s):
+    _log_stderr(f'ERROR: {s}')
+
+
+def log_listening_socket(socket: socket):
+    name = socket.getsockname()
+
+    addr = name[0]
+    port = name[1]
+
+    if ':' in addr:
+        addr = f'[{addr}]'
+
+    _log_stderr(f'listening on {addr}:{port}')
+
+
+def log_query(
+    host: str,
+    port: int,
+    name: dns.name.Name | None,
+    qtype: dns.rdatatype.RdataType | None,
+    verdict: Verdict,
+    rcode: dns.rcode.Rcode | None,
+):
+    line = _format_log_line(
+        datetime.now(), host, port, name, qtype, verdict, rcode
+    )
+
+    _log_stdout(line)
+
+
+def _format_log_line(
+    timestamp: datetime,
+    host: str,
+    port: int,
+    name: dns.name.Name | None,
+    qtype: dns.rdatatype.RdataType | None,
+    verdict: Verdict,
+    rcode: dns.rcode.Rcode | None,
+) -> str:
+    return ' '.join([
+        _format_timestamp(timestamp),
+        _format_client(host, port),
+        _format_qname(name),
+        _format_qtype(qtype),
+        _format_verdict(verdict),
+        _format_rcode(rcode),
+    ])
+
+
 def _format_timestamp(timestamp: datetime) -> str:
     return timestamp.astimezone().isoformat(timespec='seconds')
 
@@ -65,64 +134,3 @@ def _format_rcode(rcode: dns.rcode.Rcode | None) -> str:
 
 def _format_verdict(verdict: Verdict) -> str:
     return verdict.value
-
-
-def _format_log_line(
-    timestamp: datetime,
-    host: str,
-    port: int,
-    name: dns.name.Name | None,
-    qtype: dns.rdatatype.RdataType | None,
-    verdict: Verdict,
-    rcode: dns.rcode.Rcode | None,
-) -> str:
-    return ' '.join([
-        _format_timestamp(timestamp),
-        _format_client(host, port),
-        _format_qname(name),
-        _format_qtype(qtype),
-        _format_verdict(verdict),
-        _format_rcode(rcode),
-    ])
-
-
-def log_query(
-    host: str,
-    port: int,
-    name: dns.name.Name | None,
-    qtype: dns.rdatatype.RdataType | None,
-    verdict: Verdict,
-    rcode: dns.rcode.Rcode | None,
-):
-    line = _format_log_line(
-        datetime.now(), host, port, name, qtype, verdict, rcode
-    )
-
-    try:
-        print(line, flush=True)
-    except (OSError, ValueError):
-        pass
-
-
-def debug(s):
-    if _ENABLE_DEBUG:
-        print(f'DEBUG: {s}', file=sys.stderr, flush=True)
-
-
-def error(s):
-    try:
-        print(f'ERROR: {s}', file=sys.stderr, flush=True)
-    except (OSError, ValueError):
-        pass
-
-
-def log_listening_socket(socket: socket):
-    name = socket.getsockname()
-
-    addr = name[0]
-    port = name[1]
-
-    if ':' in addr:
-        addr = f'[{addr}]'
-
-    print(f'listening on {addr}:{port}', file=sys.stderr, flush=True)

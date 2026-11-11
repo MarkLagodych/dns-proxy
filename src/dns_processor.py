@@ -1,4 +1,4 @@
-from .args import Args
+from .utils import Verdict
 
 import dns.message
 import dns.rcode
@@ -7,7 +7,7 @@ import dns.asyncquery
 import os
 
 
-class DnsTooManyRequests(Exception):
+class DnsTooManyUpstreamRequests(Exception):
     def __init__(self):
         super().__init__('Too many DNS upstream requests')
 
@@ -26,13 +26,15 @@ class DnsUpstream():
         self, query: dns.message.Message
     ) -> dns.message.Message:
         '''
+        Note: modifies the query during the processing!
+
         Raises:
         - dns.exception.Timeout if the query times out.
-        - DnsTooManyRequests if the concurrent requests exceed the cap.
+        - DnsTooManyUpstreamRequests if the concurrent requests exceed the cap.
         '''
 
         if self._current_requests >= self._request_cap:
-            raise DnsTooManyRequests()
+            raise DnsTooManyUpstreamRequests()
 
         id = query.id
 

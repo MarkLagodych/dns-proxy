@@ -1,9 +1,8 @@
 from .args import Args
 from .blocklist import Blocklist
 from .udp_server import start_udp_server
-from .utils import ServerStartupError
 from .logging import debug, log_listening_socket
-from .dns_utils import DnsUpstream, DnsTooManyRequests
+from .dns_processor import DnsUpstream
 
 import asyncio
 
@@ -11,6 +10,14 @@ import asyncio
 _MAX_UPSTREAM_REQUESTS = 64
 _TCP_CONN_IDLE_TIMEOUT = 10.0  # seconds
 _TCP_CONN_CLOSE_TIMEOUT = 0.5  # seconds
+
+
+class ServerStartupError(Exception):
+    '''
+    Raised when the DNS proxy fails to start its server part,
+    i.e. to create the TCP and UDP sockets.
+    '''
+    pass
 
 
 class DnsProxy():

@@ -1,7 +1,8 @@
-from .utils import ConfigParseError
+from .common_config import ConfigParseError
 
 import re
-from typing import Iterable, Sequence
+from typing import Iterable
+
 
 _MAX_NAME_LEN = 253  # excluding the optional trailing dot
 _MAX_LABELS = 127
@@ -146,7 +147,7 @@ class Blocklist:
     def is_blocked(self, domain: str) -> bool:
         return self.is_blocked_labels(domain.split('.'))
 
-    def is_blocked_labels(self, labels: Sequence[str]) -> bool:
+    def is_blocked_labels(self, labels: Iterable[str]) -> bool:
         labels = [l.lower() for l in labels]
 
         for i in reversed(range(len(labels))):

@@ -9,7 +9,8 @@ TODO
   + code review
   + work planning
   + study of DNS and the task
-  + study of used libraries and their code
+  + study of used libraries (asyncio, dnspython) and their code
+  + naming (code identifiers and modules)
 - GitHub Copilot
   + code review
 - ChatGPT:
