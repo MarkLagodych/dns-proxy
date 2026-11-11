@@ -1,8 +1,8 @@
 from .args import Args
 from .blocklist import Blocklist
 from .udp_server import start_udp_server
-from .logging import debug, log_listening_socket
-from .dns_processor import DnsUpstream
+from .logging import debug, log_listening_socket, log_answer
+from .dns_processor import DnsUpstream, DnsProcessor
 
 import asyncio
 
@@ -44,6 +44,11 @@ class DnsProxy():
             timeout=args.timeout,
             insecure=args.insecure,
             max_requests=_MAX_UPSTREAM_REQUESTS,
+        )
+
+        self._processor = DnsProcessor(
+            blocklist=self._blocklist,
+            upstream=self._upstream,
         )
 
     async def run(self):
@@ -141,6 +146,8 @@ class DnsProxy():
             self._tasks.discard(task)
 
     async def _handle_udp_request(self, data: bytes, address: tuple[str, int]):
+        assert self._udp_transport is not None
+
         if self._is_stopping:
             # _udp_transport is connectionless, so it cannot be explicitly
             # prevented from receiving new requests. Just ignore them.
@@ -149,12 +156,19 @@ class DnsProxy():
         self._register_current_task()
 
         try:
-            pass
-            # TODO
+            verdict, answer = await self._processor.process_raw_query(data)
+
+            if answer is not None:
+                self._udp_transport.sendto(answer.to_wire(), address)
+
+            log_answer(address, answer, verdict)
+
+            # TODO DNS message truncation handling for UDP requests
 
         except asyncio.CancelledError:
 
             # TODO graceful shutdown, send SERVFAIL to the client
+            debug('cancelled')
             pass
 
         except (BrokenPipeError, ConnectionResetError) as e:
@@ -168,36 +182,46 @@ class DnsProxy():
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ):
         peer = writer.get_extra_info('peername')
+        address: tuple[str, int] = (peer[0], peer[1])
 
         self._register_current_task()
 
         try:
             while True:
-                prefix = await asyncio.wait_for(
+                length_prefix = await asyncio.wait_for(
                     reader.readexactly(2), timeout=_TCP_CONN_IDLE_TIMEOUT
                 )
 
-                length = int.from_bytes(prefix, 'big')
+                length = int.from_bytes(length_prefix, 'big')
 
                 data = await asyncio.wait_for(
                     reader.readexactly(length), timeout=_TCP_CONN_IDLE_TIMEOUT
                 )
 
-                # TODO
+                verdict, answer = await self._processor.process_raw_query(data)
+
+                if answer is not None:
+                    answer_bytes = answer.to_wire()
+                    length_prefix = len(answer_bytes).to_bytes(2, 'big')
+                    writer.write(length_prefix + answer_bytes)
+                    await writer.drain()
+
+                log_answer(address, answer, verdict)
 
         except asyncio.CancelledError:
 
             # TODO graceful shutdown, send SERVFAIL to the client
+            debug('cancelled')
             pass
 
         except (BrokenPipeError, ConnectionResetError) as e:
-            debug(f'TCP connection closed by {peer}: {e}')
+            debug(f'TCP connection closed by {address}: {e}')
         except asyncio.IncompleteReadError as e:
-            debug(f'TCP connection closed mid-message by {peer}: {e}')
+            debug(f'TCP connection closed mid-message by {address}: {e}')
         except asyncio.TimeoutError as e:
-            debug(f'TCP request from {peer} timed out: {e}')
+            debug(f'TCP request from {address} timed out: {e}')
         except Exception as e:
-            debug(f'Error handling TCP request from {peer}: {e}')
+            debug(f'Error handling TCP request from {address}: {e}')
         finally:
             self._unregister_current_task()
             try:
@@ -206,4 +230,4 @@ class DnsProxy():
                     writer.wait_closed(), timeout=_TCP_CONN_CLOSE_TIMEOUT
                 )
             except Exception as e:
-                debug(f'Error closing TCP connection: {e}')
+                debug(f'Error closing TCP connection to {address}: {e}')

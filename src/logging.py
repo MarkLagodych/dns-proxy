@@ -3,6 +3,7 @@ from .utils import Verdict
 import dns.rdatatype
 import dns.rcode
 import dns.name
+import dns.message
 
 import ipaddress
 import os
@@ -51,38 +52,43 @@ def log_listening_socket(socket: socket):
     _log_stderr(f'listening on {addr}:{port}')
 
 
-def log_query(
-    host: str,
-    port: int,
+def log_answer(
+    address: tuple[str, int],
+    answer: dns.message.Message | None,
+    verdict: Verdict,
+):
+    qname = None
+    qtype = None
+    rcode = None
+
+    if answer is not None:
+        if len(answer.question) == 0:
+            qname = None
+            qtype = None
+        else:
+            qname = answer.question[0].name
+            qtype = answer.question[0].rdtype
+
+        rcode = answer.rcode()
+
+    _log_line(address, qname, qtype, verdict, rcode)
+
+
+def _log_line(
+    address: tuple[str, int],
     name: dns.name.Name | None,
     qtype: dns.rdatatype.RdataType | None,
     verdict: Verdict,
     rcode: dns.rcode.Rcode | None,
 ):
-    line = _format_log_line(
-        datetime.now(), host, port, name, qtype, verdict, rcode
-    )
-
-    _log_stdout(line)
-
-
-def _format_log_line(
-    timestamp: datetime,
-    host: str,
-    port: int,
-    name: dns.name.Name | None,
-    qtype: dns.rdatatype.RdataType | None,
-    verdict: Verdict,
-    rcode: dns.rcode.Rcode | None,
-) -> str:
-    return ' '.join([
-        _format_timestamp(timestamp),
-        _format_client(host, port),
+    _log_stdout(' '.join([
+        _format_timestamp(datetime.now()),
+        _format_client(address),
         _format_qname(name),
         _format_qtype(qtype),
         _format_verdict(verdict),
         _format_rcode(rcode),
-    ])
+    ]))
 
 
 def _format_timestamp(timestamp: datetime) -> str:
@@ -93,16 +99,18 @@ def _remove_zone_index(host: str) -> str:
     return host.split('%')[0]
 
 
-def _format_client(host: str, port: int) -> str:
-    address = ipaddress.ip_address(_remove_zone_index(host))
+def _format_client(address: tuple[str, int]) -> str:
+    host, port = address
 
-    if isinstance(address, ipaddress.IPv4Address):
-        return f'{address}:{port}'
+    ip = ipaddress.ip_address(_remove_zone_index(host))
 
-    if address.ipv4_mapped is not None:
-        return f'{address.ipv4_mapped}:{port}'
+    if isinstance(ip, ipaddress.IPv4Address):
+        return f'{ip}:{port}'
 
-    return f'[{address}]:{port}'
+    if ip.ipv4_mapped is not None:
+        return f'{ip.ipv4_mapped}:{port}'
+
+    return f'[{ip}]:{port}'
 
 
 def _format_qname(name: dns.name.Name | None) -> str:
@@ -119,7 +127,7 @@ def _format_qtype(qtype: dns.rdatatype.RdataType | None) -> str:
     try:
         return dns.rdatatype.to_text(qtype)
     except Exception:
-        return f'TYPE{qtype}'
+        return f'TYPE<{qtype}>'
 
 
 def _format_rcode(rcode: dns.rcode.Rcode | None) -> str:
@@ -129,7 +137,7 @@ def _format_rcode(rcode: dns.rcode.Rcode | None) -> str:
     try:
         return dns.rcode.to_text(rcode)
     except Exception:
-        return f'RCODE{rcode}'
+        return f'RCODE<{rcode}>'
 
 
 def _format_verdict(verdict: Verdict) -> str:

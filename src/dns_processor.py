@@ -79,18 +79,18 @@ class DnsProcessor():
 
     async def process_raw_query(
         self, data: bytes
-    ) -> tuple[Verdict, bytes | None]:
+    ) -> tuple[Verdict, Message | None]:
 
         query = from_wire(data)
         # TODO handle parsing errors
         if len(query.question) != 1:
-            return Verdict.INVALID, self._formerr(query).to_wire()
-        # TODO handle TooBig in .to_wire()
+            return Verdict.INVALID, self._formerr(query)
+        # TODO handle TooBig when converting .to_wire()
 
         verdict, response = await self.process_query(query)
 
         if response is not None:
-            return verdict, response.to_wire()
+            return verdict, response
         else:
             return verdict, None
 

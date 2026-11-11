@@ -17,8 +17,9 @@ class _UdpProtocol(asyncio.DatagramProtocol):
     ):
         self.request_callback = request_callback
 
-    def datagram_received(self, data: bytes, addr: tuple[str, int]):
-        asyncio.create_task(self.request_callback(data, addr))
+    def datagram_received(self, data: bytes, addr):
+        address: tuple[str, int] = (addr[0], addr[1])
+        asyncio.create_task(self.request_callback(data, address))
 
     def error_received(self, exc: Exception) -> None:
         debug(f"UDP transport error received: {exc}")
