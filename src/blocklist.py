@@ -12,6 +12,8 @@ _MAX_LABEL_LEN = 63
 
 _WHITESPACE_CHARS = ' \t\r\n\f\v'
 _WHITESPACE_RE = re.compile(r'[ \t\r\n\f\v]+')
+
+# Labels in blocklists are strictly ASCII-only
 _LABEL_RE = re.compile(r'[A-Za-z0-9_-]+')
 
 # IPv4 addresses that must be ignored
@@ -149,4 +151,8 @@ class Blocklist:
             entries.add(labels)
 
     def is_blocked(self, name: Name) -> bool:
-        return name.labels in self.entries
+        for i in reversed(range(len(name.labels))):
+            if name.labels[i:] in self.entries:
+                return True
+
+        return False
