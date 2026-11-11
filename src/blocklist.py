@@ -1,5 +1,7 @@
 from .common_config import ConfigParseError
 
+from dns.name import Name
+
 import re
 from typing import Iterable
 
@@ -83,7 +85,7 @@ def _strip_last_dot(domain: str) -> str:
 
 
 class Blocklist:
-    def __init__(self, entries: Iterable[str] = ()):
+    def __init__(self, entries: Iterable[tuple[bytes, ...]] = ()):
         self.entries = set(entries)
 
     def union(self, other: 'Blocklist') -> 'Blocklist':
@@ -109,7 +111,7 @@ class Blocklist:
 
     @staticmethod
     def parse(source: str, file: str = '<string>') -> 'Blocklist':
-        entries = set()
+        entries: set[tuple[bytes, ...]] = set()
 
         for lineno, line in enumerate(source.splitlines(), 1):
             Blocklist._parse_line(file, lineno, line, entries)
@@ -118,7 +120,7 @@ class Blocklist:
 
     @staticmethod
     def _parse_line(
-        file: str, lineno: int, line: str, entries: set[str]
+        file: str, lineno: int, line: str, entries: set[tuple[bytes, ...]]
     ):
         tokens = _split_tokens(line)
 
@@ -142,16 +144,9 @@ class Blocklist:
 
             domain = domain.lower()
 
-            entries.add(domain)
+            labels = tuple(domain.encode('ascii').split(b'.'))
 
-    def is_blocked(self, domain: str) -> bool:
-        return self.is_blocked_labels(domain.split('.'))
+            entries.add(labels)
 
-    def is_blocked_labels(self, labels: Iterable[str]) -> bool:
-        labels = [l.lower() for l in labels]
-
-        for i in reversed(range(len(labels))):
-            if '.'.join(labels[i:]) in self.entries:
-                return True
-
-        return False
+    def is_blocked(self, name: Name) -> bool:
+        return name.labels in self.entries
