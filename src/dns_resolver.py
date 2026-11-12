@@ -1,18 +1,19 @@
 from .utils import Verdict
 from logging import debug
 from .blocklist import Blocklist
-from .dns_validation import parse_question, \
+from .dns_utils import parse_question, \
+    DnsTooShortError, \
+    DnsNotQuestionError, \
+    DnsNotNormalQueryError, \
     DnsMultipleQuestionsError, \
     DnsNotInternetClassError, \
-    DnsNotNormalQueryError, \
-    DnsNotQuestionError, \
-    DnsParseBaseError, \
     DnsQuestionParseError, \
-    DnsTooShortError, \
+    DnsOtherParseError, \
     DnsZoneTransferNotSupportedError
 
 from dns.message import Message
 import dns.message
+import dns.name
 import dns.rcode
 import dns.asyncquery
 
@@ -100,14 +101,28 @@ class DnsResolver():
         except DnsNotQuestionError as e:
             debug(e)
             return Verdict.DROPPED, None
-        # TODO
+        except DnsNotNormalQueryError as e:
+            debug(e)
+            return Verdict.INVALID, None
+        except DnsMultipleQuestionsError as e:
+            debug(e)
+            return Verdict.INVALID, None
+        except DnsQuestionParseError as e:
+            debug(e)
+            return Verdict.INVALID, None
+        except DnsOtherParseError as e:
+            debug(e)
+            return Verdict.INVALID, None
+        except DnsNotInternetClassError as e:
+            debug(e)
+            return Verdict.INVALID, None
+        except DnsZoneTransferNotSupportedError as e:
+            debug(e)
+            return Verdict.INVALID, None
 
         verdict, response = await self.process_query(query)
 
-        if response is not None:
-            return verdict, response
-        else:
-            return verdict, None
+        return verdict, response
 
     async def process_query(
         self, query: Message
@@ -122,18 +137,3 @@ class DnsResolver():
             return Verdict.FORWARDED, self._servfail(query)
         except asyncio.TimeoutError:
             return Verdict.FORWARDED, self._servfail(query)
-
-    def _servfail(self, query: Message) -> Message:
-        response = dns.message.make_response(query)
-        response.set_rcode(dns.rcode.SERVFAIL)
-        return response
-
-    def _formerr(self, query: Message) -> Message:
-        response = dns.message.make_response(query)
-        response.set_rcode(dns.rcode.FORMERR)
-        return response
-
-    def _nonexistent(self, query: Message) -> Message:
-        response = dns.message.make_response(query)
-        response.set_rcode(dns.rcode.NXDOMAIN)
-        return response
