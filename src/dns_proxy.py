@@ -2,7 +2,7 @@ from .args import Args
 from .blocklist import Blocklist
 from .udp_server import start_udp_server
 from .logging import debug, log_listening_socket, log_answer
-from .dns_processor import DnsUpstream, DnsProcessor
+from .dns_resolver import DnsUpstream, DnsResolver
 
 import asyncio
 
@@ -46,7 +46,7 @@ class DnsProxy():
             max_requests=_MAX_UPSTREAM_REQUESTS,
         )
 
-        self._processor = DnsProcessor(
+        self._processor = DnsResolver(
             blocklist=self._blocklist,
             upstream=self._upstream,
         )

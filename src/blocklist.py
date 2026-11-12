@@ -154,7 +154,7 @@ class Blocklist:
         labels = name.labels
 
         if len(labels) > 0 and len(labels[-1]) == 0:
-            # Strip the optional trailing dot
+            # The optional trailing dot produces an empty label, remove it
             labels = labels[:-1]
 
         for i in reversed(range(len(labels))):

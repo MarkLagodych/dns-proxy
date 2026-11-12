@@ -1,7 +1,18 @@
 from .utils import Verdict
+from logging import debug
 from .blocklist import Blocklist
+from .dns_validation import parse_question, \
+    DnsMultipleQuestionsError, \
+    DnsNotInternetClassError, \
+    DnsNotNormalQueryError, \
+    DnsNotQuestionError, \
+    DnsParseBaseError, \
+    DnsQuestionParseError, \
+    DnsTooShortError, \
+    DnsZoneTransferNotSupportedError
 
-from dns.message import Message, make_response, from_wire
+from dns.message import Message
+import dns.message
 import dns.rcode
 import dns.asyncquery
 
@@ -72,7 +83,7 @@ class DnsUpstream():
         return True  # Use system trust store
 
 
-class DnsProcessor():
+class DnsResolver():
     def __init__(self, upstream: DnsUpstream, blocklist: Blocklist):
         self._upstream = upstream
         self._blocklist = blocklist
@@ -81,11 +92,15 @@ class DnsProcessor():
         self, data: bytes
     ) -> tuple[Verdict, Message | None]:
 
-        query = from_wire(data)
-        # TODO handle parsing errors
-        if len(query.question) != 1:
-            return Verdict.INVALID, self._formerr(query)
-        # TODO handle TooBig when converting .to_wire()
+        try:
+            query = parse_question(data)
+        except DnsTooShortError as e:
+            debug(e)
+            return Verdict.DROPPED, None
+        except DnsNotQuestionError as e:
+            debug(e)
+            return Verdict.DROPPED, None
+        # TODO
 
         verdict, response = await self.process_query(query)
 
@@ -109,16 +124,16 @@ class DnsProcessor():
             return Verdict.FORWARDED, self._servfail(query)
 
     def _servfail(self, query: Message) -> Message:
-        response = make_response(query)
+        response = dns.message.make_response(query)
         response.set_rcode(dns.rcode.SERVFAIL)
         return response
 
     def _formerr(self, query: Message) -> Message:
-        response = make_response(query)
+        response = dns.message.make_response(query)
         response.set_rcode(dns.rcode.FORMERR)
         return response
 
     def _nonexistent(self, query: Message) -> Message:
-        response = make_response(query)
+        response = dns.message.make_response(query)
         response.set_rcode(dns.rcode.NXDOMAIN)
         return response
