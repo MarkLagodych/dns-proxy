@@ -1,7 +1,7 @@
 from .utils import Verdict
 from logging import debug
 from .blocklist import Blocklist
-from .dns_utils import parse_question, \
+from .dns_utils import parse_question, make_response, \
     DnsTooShortError, \
     DnsNotQuestionError, \
     DnsNotNormalQueryError, \
@@ -12,13 +12,11 @@ from .dns_utils import parse_question, \
     DnsZoneTransferNotSupportedError
 
 from dns.message import Message
-import dns.message
-import dns.name
 import dns.rcode
 import dns.asyncquery
 
 import asyncio
-
+import copy
 import os
 
 
@@ -95,45 +93,53 @@ class DnsResolver():
 
         try:
             query = parse_question(data)
-        except DnsTooShortError as e:
-            debug(e)
-            return Verdict.DROPPED, None
-        except DnsNotQuestionError as e:
+        except (DnsTooShortError, DnsNotQuestionError) as e:
             debug(e)
             return Verdict.DROPPED, None
         except DnsNotNormalQueryError as e:
             debug(e)
-            return Verdict.INVALID, None
-        except DnsMultipleQuestionsError as e:
+            return Verdict.INVALID, make_response(
+                dns.rcode.NOTIMP, raw_query=data
+            )
+        except (DnsMultipleQuestionsError, DnsQuestionParseError) as e:
             debug(e)
-            return Verdict.INVALID, None
-        except DnsQuestionParseError as e:
-            debug(e)
-            return Verdict.INVALID, None
+            return Verdict.INVALID, make_response(
+                dns.rcode.FORMERR, raw_query=data
+            )
         except DnsOtherParseError as e:
             debug(e)
-            return Verdict.INVALID, None
+            return Verdict.INVALID, make_response(
+                dns.rcode.SERVFAIL, raw_query=data, raw_question=e.question
+            )
         except DnsNotInternetClassError as e:
             debug(e)
-            return Verdict.INVALID, None
+            return Verdict.INVALID, make_response(
+                dns.rcode.NOTIMP, query=e.message
+            )
         except DnsZoneTransferNotSupportedError as e:
             debug(e)
-            return Verdict.INVALID, None
+            return Verdict.INVALID, make_response(
+                dns.rcode.REFUSED, query=e.message
+            )
 
-        verdict, response = await self.process_query(query)
-
-        return verdict, response
+        return await self.process_query(query)
 
     async def process_query(
         self, query: Message
     ) -> tuple[Verdict, Message | None]:
         if self._blocklist.is_blocked(query.question[0].name):
-            return Verdict.BLOCKED, self._nonexistent(query)
+            return Verdict.BLOCKED, make_response(
+                dns.rcode.REFUSED, query=query
+            )
 
         try:
             response = await self._upstream.forward_query(query)
             return Verdict.FORWARDED, response
         except DnsTooManyUpstreamRequests:
-            return Verdict.FORWARDED, self._servfail(query)
+            return Verdict.FORWARDED, make_response(
+                dns.rcode.SERVFAIL, query=query
+            )
         except asyncio.TimeoutError:
-            return Verdict.FORWARDED, self._servfail(query)
+            return Verdict.FORWARDED, make_response(
+                dns.rcode.SERVFAIL, query=query
+            )
