@@ -151,8 +151,14 @@ class Blocklist:
             entries.add(labels)
 
     def is_blocked(self, name: Name) -> bool:
-        for i in reversed(range(len(name.labels))):
-            if name.labels[i:] in self.entries:
+        labels = name.labels
+
+        if len(labels) > 0 and len(labels[-1]) == 0:
+            # Strip the optional trailing dot
+            labels = labels[:-1]
+
+        for i in reversed(range(len(labels))):
+            if labels[i:] in self.entries:
                 return True
 
         return False
