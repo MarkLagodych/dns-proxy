@@ -16,7 +16,6 @@ import dns.rcode
 import dns.asyncquery
 
 import asyncio
-import copy
 import os
 
 
