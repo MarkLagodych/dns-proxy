@@ -4,7 +4,6 @@ Task-specific DNS format parsing and validation utils.
 
 import dns.flags
 import dns.message
-import dns.name
 import dns.opcode
 import dns.rcode
 import dns.rdataclass
@@ -189,3 +188,52 @@ def make_response(
             result.question.append(raw_question)
 
     return result
+
+
+def into_upstream(query: bytes) -> bytes:
+    return bytes([0, 0]) + query[2:]
+
+
+def from_upstream(response: bytes, client_id: int) -> bytes:
+    return int.to_bytes(client_id, 2, 'big') + response[2:]
+
+
+def validate_response(
+    response: bytes, question: dns.message.Message
+) -> str | None:
+    '''Returns the error message or None.'''
+
+    if not 12 <= len(response) <= 65535:
+        return f'wrong size: {len(response)}'
+
+    flags = get_flags(response)
+    is_response = get_is_response(flags)
+    op_code = get_op_code(flags)
+    question_count = get_question_count(response)
+
+    if not is_response:
+        return f'not a response: {is_response}'
+
+    if op_code != dns.opcode.QUERY:
+        return f'wrong opcode: {op_code}'
+
+    if question_count != 1:
+        return f'wrong question count: {question_count}'
+
+    try:
+        parser = dns.wire.Parser(response, current=12)
+        name = parser.get_name(None, decompress=False)
+        qtype, qclass = parser.get_struct('!HH')
+    except Exception as e:
+        return f'failed to parse question of the response: {str(e)}'
+
+    if name != question.question[0].name:
+        return f'name mismatch: {name} != {question.question[0].name}'
+
+    if qtype != question.question[0].rdtype:
+        return f'type mismatch: {qtype} != {question.question[0].rdtype}'
+
+    if qclass != question.question[0].rdclass:
+        return f'class mismatch: {qclass} != {question.question[0].rdclass}'
+
+    return None
