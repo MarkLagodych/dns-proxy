@@ -1,7 +1,6 @@
-from os import EX_USAGE
-
 from argparse import ArgumentParser, ArgumentTypeError
 
+from sys import argv
 from ipaddress import ip_address
 from urllib.parse import urlparse
 from dataclasses import dataclass
@@ -108,6 +107,11 @@ def parse_args() -> Args:
         '--insecure', help='disable TLS certificate and hostname verification',
         action='append_const', const=True, default=[]
     )
+
+    # Help should win over all other args (not handled by argparse)
+    if '--help' in argv or '-h' in argv:
+        parser.print_help()
+        exit(0)
 
     args = parser.parse_args()
 
