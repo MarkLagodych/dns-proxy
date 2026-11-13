@@ -172,9 +172,9 @@ class DnsProxy():
             pass
 
         except (BrokenPipeError, ConnectionResetError) as e:
-            debug(f'UDP connection from {address} closed by client: {e}')
+            debug(f'UDP connection from {address} closed by client:', e)
         except Exception as e:
-            debug(f'Error handling UDP request from {address}: {e}')
+            debug(f'Error handling UDP request from {address}:', e)
         finally:
             self._unregister_current_task()
 
@@ -215,13 +215,13 @@ class DnsProxy():
             pass
 
         except (BrokenPipeError, ConnectionResetError) as e:
-            debug(f'TCP connection closed by {address}: {e}')
+            debug(f'TCP connection closed by {address}:', e)
         except asyncio.IncompleteReadError as e:
-            debug(f'TCP connection closed mid-message by {address}: {e}')
+            debug(f'TCP connection closed mid-message by {address}:', e)
         except asyncio.TimeoutError as e:
-            debug(f'TCP request from {address} timed out: {e}')
+            debug(f'TCP request from {address} timed out:', e)
         except Exception as e:
-            debug(f'Error handling TCP request from {address}: {e}')
+            debug(f'Error handling TCP request from {address}:', e)
         finally:
             self._unregister_current_task()
             try:
@@ -230,4 +230,4 @@ class DnsProxy():
                     writer.wait_closed(), timeout=_TCP_CONN_CLOSE_TIMEOUT
                 )
             except Exception as e:
-                debug(f'Error closing TCP connection to {address}: {e}')
+                debug(f'Error closing TCP connection to {address}:', e)

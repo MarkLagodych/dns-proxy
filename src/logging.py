@@ -8,6 +8,7 @@ import dns.message
 import ipaddress
 import os
 import sys
+import traceback
 from socket import socket
 from datetime import datetime
 
@@ -31,9 +32,20 @@ def _log_stdout(s):
         pass
 
 
-def debug(s):
-    if _ENABLE_DEBUG:
-        _log_stderr(f'DEBUG: {s}')
+def debug(*args):
+    if not _ENABLE_DEBUG:
+        return
+
+    strings = []
+
+    for arg in args:
+        if isinstance(arg, Exception):
+            exception_info = ''.join(traceback.format_exception(arg))
+            strings.append(exception_info)
+        else:
+            strings.append(str(arg))
+
+    _log_stderr('DEBUG: ' + ' '.join(strings))
 
 
 def error(s):
