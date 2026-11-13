@@ -14,6 +14,7 @@ from .dns_utils import parse_question, make_response, \
 from dns.message import Message
 import dns.rcode
 import dns.asyncquery
+from dns.query import HTTPVersion
 
 import asyncio
 import os
@@ -68,6 +69,8 @@ class DnsUpstream():
             where=self._url,
             timeout=self._timeout,
             verify=self._get_dns_https_verification(),
+            # Force text-based HTTP/1.1 for ease of testing and debugging
+            http_version=HTTPVersion.HTTP_1
         )
 
     def _get_dns_https_verification(self) -> bool | str:
