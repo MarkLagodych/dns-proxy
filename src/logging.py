@@ -41,7 +41,7 @@ def debug(*args):
     for arg in args:
         if isinstance(arg, Exception):
             exception_info = ''.join(traceback.format_exception(arg))
-            strings.append(exception_info)
+            strings.append('\n' + exception_info + '\n\n\n=============\n\n\n')
         else:
             strings.append(str(arg))
 
@@ -129,7 +129,7 @@ def _format_qname(name: dns.name.Name | None) -> str:
     if name is None:
         return _NO_VALUE
 
-    return name.to_text()
+    return name.to_text().lower()
 
 
 def _format_qtype(qtype: dns.rdatatype.RdataType | None) -> str:

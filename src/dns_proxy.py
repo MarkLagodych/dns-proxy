@@ -3,11 +3,12 @@ from .blocklist import Blocklist
 from .udp_server import start_udp_server
 from .logging import debug, log_listening_socket, log_answer
 from .dns_resolver import DnsUpstream, DnsResolver
+from .utils import Verdict
 
 import asyncio
 
 
-_MAX_UPSTREAM_REQUESTS = 64
+_MAX_UPSTREAM_REQUESTS = 70
 _TCP_CONN_IDLE_TIMEOUT = 10.0  # seconds
 _TCP_CONN_CLOSE_TIMEOUT = 0.5  # seconds
 
@@ -208,6 +209,10 @@ class DnsProxy():
 
                 log_answer(address, answer, verdict)
 
+                if verdict == Verdict.DROPPED:
+                    # Close the connection after sending the response.
+                    break
+
         except asyncio.CancelledError:
 
             # TODO graceful shutdown, send SERVFAIL to the client
@@ -217,7 +222,10 @@ class DnsProxy():
         except (BrokenPipeError, ConnectionResetError) as e:
             debug(f'TCP connection closed by {address}:', e)
         except asyncio.IncompleteReadError as e:
-            debug(f'TCP connection closed mid-message by {address}:', e)
+            if len(e.partial) == 0:
+                debug(f'TCP connection closed by {address}')
+            else:
+                debug(f'TCP connection closed mid-message by {address}:', e)
         except asyncio.TimeoutError as e:
             debug(f'TCP request from {address} timed out:', e)
         except Exception as e:

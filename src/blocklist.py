@@ -151,7 +151,7 @@ class Blocklist:
             entries.add(labels)
 
     def is_blocked(self, name: Name) -> bool:
-        labels = name.labels
+        labels = tuple([label.lower() for label in name.labels])
 
         if len(labels) > 0 and len(labels[-1]) == 0:
             # The optional trailing dot produces an empty label, remove it

@@ -119,7 +119,7 @@ def parse_question(src: bytes) -> dns.message.Message:
     try:
         parser = dns.wire.Parser(src, current=12)
 
-        # From the dnspython source code
+        # From the dnspython source (dns.message._WireReader._get_question):
         question_name = parser.get_name(None, decompress=False)
         question_type, question_class = parser.get_struct('!HH')
 

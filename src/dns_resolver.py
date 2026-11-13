@@ -11,18 +11,22 @@ from .dns_utils import parse_question, make_response, \
     DnsOtherParseError, \
     DnsZoneTransferNotSupportedError
 
-from dns.message import Message
+import dns.message
 import dns.rcode
-import dns.asyncquery
-from dns.query import HTTPVersion
 
-import asyncio
+import httpx2
+
 import os
 
 
 class DnsTooManyUpstreamRequests(Exception):
     def __init__(self):
         super().__init__('Too many DNS upstream requests')
+
+
+class DnsHttpsError(Exception):
+    def __init__(self, msg: str):
+        super().__init__(f'DNS over HTTPS error: {msg}')
 
 
 class DnsUpstream():
@@ -35,12 +39,14 @@ class DnsUpstream():
         self._request_cap = max_requests
         self._current_requests = 0
 
-    async def forward_query(self, query: Message) -> Message:
+    async def forward_query(
+        self, query: dns.message.Message
+    ) -> dns.message.Message:
         '''
         Note: modifies the query during the processing!
 
         Raises:
-        - dns.exception.Timeout if the query times out.
+        - DnsHttpsError if the HTTPS request fails or times out.
         - DnsTooManyUpstreamRequests if the concurrent requests exceed the cap.
         '''
 
@@ -61,17 +67,36 @@ class DnsUpstream():
 
         return response
 
-    async def send_query(self, query: Message) -> Message:
+    async def send_query(
+        self, query: dns.message.Message
+    ) -> dns.message.Message:
         '''Raises dns.exception.Timeout if the query times out.'''
 
-        return await dns.asyncquery.https(
-            query,
-            where=self._url,
-            timeout=self._timeout,
+        async with httpx2.AsyncClient(
             verify=self._get_dns_https_verification(),
-            # Force text-based HTTP/1.1 for ease of testing and debugging
-            http_version=HTTPVersion.HTTP_1
-        )
+            trust_env=False,
+        ) as client:
+            try:
+                response = await client.post(
+                    self._url,
+                    content=query.to_wire(),
+                    timeout=self._timeout,
+                    follow_redirects=False,
+                    headers={
+                        'Content-Type': 'application/dns-message',
+                        'Accept': 'application/dns-message'
+                    },
+                )
+            except Exception as e:
+                raise DnsHttpsError(str(e)) from e
+
+            if not 200 <= response.status_code < 300:
+                raise DnsHttpsError(
+                    f'HTTP status code {response.status_code} from upstream'
+                )
+
+            # FIXME DO NOT (fully) PARSE UPSTREAM MESSAGES
+            return dns.message.from_wire(response.content)
 
     def _get_dns_https_verification(self) -> bool | str:
         if self._insecure:
@@ -91,7 +116,7 @@ class DnsResolver():
 
     async def process_raw_query(
         self, data: bytes
-    ) -> tuple[Verdict, Message | None]:
+    ) -> tuple[Verdict, dns.message.Message | None]:
 
         try:
             query = parse_question(data)
@@ -127,21 +152,28 @@ class DnsResolver():
         return await self.process_query(query)
 
     async def process_query(
-        self, query: Message
-    ) -> tuple[Verdict, Message | None]:
+        self, query: dns.message.Message
+    ) -> tuple[Verdict, dns.message.Message | None]:
         if self._blocklist.is_blocked(query.question[0].name):
             return Verdict.BLOCKED, make_response(
-                dns.rcode.REFUSED, query=query
+                dns.rcode.NXDOMAIN, query=query
             )
 
         try:
             response = await self._upstream.forward_query(query)
             return Verdict.FORWARDED, response
-        except DnsTooManyUpstreamRequests:
+        except DnsTooManyUpstreamRequests as e:
+            debug('Too many upstream requests:', e)
             return Verdict.FORWARDED, make_response(
                 dns.rcode.SERVFAIL, query=query
             )
-        except asyncio.TimeoutError:
+        except DnsHttpsError as e:
+            debug('DNS upstream request failed:', e)
+            return Verdict.FORWARDED, make_response(
+                dns.rcode.SERVFAIL, query=query
+            )
+        except Exception as e:
+            debug('Unexpected error while forwarding query:', e)
             return Verdict.FORWARDED, make_response(
                 dns.rcode.SERVFAIL, query=query
             )
