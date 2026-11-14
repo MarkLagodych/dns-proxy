@@ -2,8 +2,8 @@ from .utils import Verdict
 from logging import debug
 from .blocklist import Blocklist
 from .dns_utils import \
-    parse_query, make_response, into_upstream, from_upstream, \
-    validate_response, \
+    parse_query, make_response, replace_client_id, \
+    validate_response, truncate_response, \
     DnsTooShortError, \
     DnsNotQuestionError, \
     DnsNotNormalQueryError, \
@@ -74,12 +74,12 @@ class DnsUpstream():
             trust_env=False,
         ) as client:
             # Use the original query bytes if possible
-            query_bytes = query.wire
+            response_bytes = query.wire
 
-            if query_bytes is None:
-                query_bytes = query.to_wire()
+            if response_bytes is None:
+                response_bytes = query.to_wire()
 
-            upstream_query = into_upstream(query_bytes)
+            upstream_query = replace_client_id(response_bytes, 0)
 
             try:
                 response = await client.post(
@@ -100,9 +100,9 @@ class DnsUpstream():
                     f'HTTP status code {response.status_code} from upstream'
                 )
 
-            query_bytes = from_upstream(response.content, query.id)
+            response_bytes = replace_client_id(response.content, query.id)
 
-            return query_bytes
+            return response_bytes
 
     def _get_dns_https_verification(self) -> bool | str:
         if self._insecure:
@@ -132,30 +132,27 @@ class DnsResolver():
         except DnsNotNormalQueryError as e:
             debug(e)
             return Verdict.INVALID, make_response(
-                dns.rcode.NOTIMP, raw_query=data, truncate=truncate
+                dns.rcode.NOTIMP, raw_query=data,
             )
         except (DnsMultipleQuestionsError, DnsQuestionParseError) as e:
             debug(e)
             return Verdict.INVALID, make_response(
-                dns.rcode.FORMERR, raw_query=data, truncate=truncate
+                dns.rcode.FORMERR, raw_query=data,
             )
         except DnsOtherParseError as e:
             debug(e)
             return Verdict.INVALID, make_response(
-                dns.rcode.FORMERR,
-                raw_query=data,
-                raw_question=e.question,
-                truncate=truncate
+                dns.rcode.FORMERR, raw_query=data, raw_question=e.question,
             )
         except DnsNotInternetClassError as e:
             debug(e)
             return Verdict.INVALID, make_response(
-                dns.rcode.NOTIMP, query=e.message, truncate=truncate
+                dns.rcode.NOTIMP, query=e.message,
             )
         except DnsZoneTransferNotSupportedError as e:
             debug(e)
             return Verdict.INVALID, make_response(
-                dns.rcode.REFUSED, query=e.message, truncate=truncate
+                dns.rcode.REFUSED, query=e.message
             )
 
         return await self.process_query(query, truncate=truncate)
@@ -165,7 +162,7 @@ class DnsResolver():
     ) -> tuple[Verdict, bytes | None]:
         if self._blocklist.is_blocked(query.question[0].name):
             return Verdict.BLOCKED, make_response(
-                dns.rcode.NXDOMAIN, query=query, truncate=truncate
+                dns.rcode.NXDOMAIN, query=query,
             )
 
         try:
@@ -175,27 +172,30 @@ class DnsResolver():
             if err is not None:
                 debug('Invalid response from upstream:', err)
                 return Verdict.FORWARDED, make_response(
-                    dns.rcode.SERVFAIL, query=query, truncate=truncate
+                    dns.rcode.SERVFAIL, query=query,
                 )
+
+            if truncate:
+                response = truncate_response(response, query)
 
             return Verdict.FORWARDED, response
         except asyncio.CancelledError:
             debug('Upstream request was cancelled')
             return Verdict.FORWARDED, make_response(
-                dns.rcode.SERVFAIL, query=query, truncate=truncate
+                dns.rcode.SERVFAIL, query=query,
             )
         except DnsTooManyUpstreamRequests as e:
             debug('Too many upstream requests:', e)
             return Verdict.FORWARDED, make_response(
-                dns.rcode.SERVFAIL, query=query, truncate=truncate
+                dns.rcode.SERVFAIL, query=query,
             )
         except DnsHttpsError as e:
             debug('DNS upstream request failed:', e)
             return Verdict.FORWARDED, make_response(
-                dns.rcode.SERVFAIL, query=query, truncate=truncate
+                dns.rcode.SERVFAIL, query=query,
             )
         except Exception as e:
             debug('Unexpected error while forwarding query:', e)
             return Verdict.FORWARDED, make_response(
-                dns.rcode.SERVFAIL, query=query, truncate=truncate
+                dns.rcode.SERVFAIL, query=query,
             )

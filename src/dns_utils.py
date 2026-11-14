@@ -15,8 +15,9 @@ import dns.wire
 
 _MIN_DNS_MESSAGE_SIZE = 12
 _MAX_DNS_MESAGE_SIZE = 65535
-_DNS_MIN_TRUNCATION_SIZE = 512
-_DNS_MAX_TRUNCATION_SIZE = 1232
+_MIN_TRUNCATION_SIZE = 512
+_MAX_TRUNCATION_SIZE = 1232
+_ACCEPTED_PAYLOAD_SIZE = _MAX_TRUNCATION_SIZE
 
 
 def _clamp(x: int, min_value: int, max_value: int) -> int:
@@ -163,7 +164,6 @@ def make_response(
     raw_query: bytes | None = None,
     raw_question: dns.rrset.RRset | None = None,
     answered_local: bool = False,
-    truncate: bool = False
 ) -> bytes:
     '''
     Call variants:
@@ -193,11 +193,6 @@ def make_response(
     if answered_local:
         result.flags |= dns.flags.AA
 
-    max_size = 0  # Use default
-
-    if truncate:
-        max_size = _DNS_MIN_TRUNCATION_SIZE
-
     if query is not None:
         result.id = query.id
         result.set_opcode(query.opcode())
@@ -210,16 +205,7 @@ def make_response(
             result.flags |= dns.flags.CD
 
         if query.edns >= 0:
-            max_size = _clamp(
-                query.payload,
-                _DNS_MIN_TRUNCATION_SIZE,
-                _DNS_MAX_TRUNCATION_SIZE,
-            )
-
-            result.use_edns(
-                payload=_DNS_MAX_TRUNCATION_SIZE,
-                request_payload=query.payload
-            )
+            result.use_edns(payload=_ACCEPTED_PAYLOAD_SIZE)
     else:
         assert raw_query is not None
         client_id = get_client_id(raw_query)
@@ -241,23 +227,12 @@ def make_response(
         if raw_question is not None:
             result.question.append(raw_question)
 
-    try:
-        r = result.to_wire(max_size=max_size)
-        return r
-
-    except dns.exception.TooBig:
-        result.answer.clear()
-        result.authority.clear()
-        result.flags |= dns.flags.TC
-        return result.to_wire()
+    return result.to_wire()
 
 
-def into_upstream(query: bytes) -> bytes:
-    return bytes([0, 0]) + query[2:]
-
-
-def from_upstream(response: bytes, client_id: int) -> bytes:
-    return int.to_bytes(client_id, 2, 'big') + response[2:]
+def replace_client_id(message: bytes, client_id: int) -> bytes:
+    '''Returns a copy of the message with the client ID replaced.'''
+    return int.to_bytes(client_id, 2, 'big') + message[2:]
 
 
 def validate_response(
@@ -291,3 +266,25 @@ def validate_response(
         return f'question mismatch: {question} != {query.question[0]}'
 
     return None
+
+
+def truncate_response(response: bytes, query: dns.message.Message) -> bytes:
+    max_size = _MIN_TRUNCATION_SIZE
+
+    if query.edns >= 0:
+        max_size = _clamp(
+            query.payload, _MIN_TRUNCATION_SIZE, _MAX_TRUNCATION_SIZE,
+        )
+
+    if len(response) <= max_size:
+        return response
+
+    msg = dns.message.Message(query.id)
+    msg.set_opcode(query.opcode())
+    msg.flags = get_flags(response) | dns.flags.TC
+    msg.question = query.question
+
+    if query.edns >= 0:
+        msg.use_edns(payload=_ACCEPTED_PAYLOAD_SIZE)
+
+    return msg.to_wire()
