@@ -7,6 +7,10 @@ TODO
 TODO most of the teacher-provided RFCs
 - [RFC 4035](https://www.rfc-editor.org/info/rfc4035/)
 - [RFC 3655](https://www.rfc-editor.org/info/rfc3655/)
+- [RFC 6891](TODO)
+- [RFC 1034](TODO)
+- [RFC 1035](TODO)
+- [RFC 3597](TODO)
 
 ## Use of AI
 

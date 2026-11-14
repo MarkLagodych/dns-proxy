@@ -139,7 +139,7 @@ def _format_qtype(qtype: dns.rdatatype.RdataType | None) -> str:
     try:
         return dns.rdatatype.to_text(qtype)
     except Exception:
-        return f'TYPE<{qtype}>'
+        return f'TYPE{qtype}'
 
 
 def _format_rcode(rcode: dns.rcode.Rcode | None) -> str:
@@ -149,7 +149,7 @@ def _format_rcode(rcode: dns.rcode.Rcode | None) -> str:
     try:
         return dns.rcode.to_text(rcode)
     except Exception:
-        return f'RCODE<{rcode}>'
+        return f'RCODE{rcode}'
 
 
 def _format_verdict(verdict: Verdict) -> str:
