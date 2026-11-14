@@ -136,20 +136,14 @@ def _format_qtype(qtype: dns.rdatatype.RdataType | None) -> str:
     if qtype is None:
         return _NO_VALUE
 
-    try:
-        return dns.rdatatype.to_text(qtype)
-    except Exception:
-        return f'TYPE{qtype}'
+    return dns.rdatatype.to_text(qtype)
 
 
 def _format_rcode(rcode: dns.rcode.Rcode | None) -> str:
     if rcode is None:
         return _NO_VALUE
 
-    try:
-        return dns.rcode.to_text(rcode)
-    except Exception:
-        return f'RCODE{rcode}'
+    return dns.rcode.to_text(rcode)
 
 
 def _format_verdict(verdict: Verdict) -> str:

@@ -12,7 +12,7 @@ import dns.rrset
 import dns.wire
 
 
-_MIN_DNS_MESSAGE_SIZE = 512
+_MIN_DNS_MESSAGE_SIZE = 12
 _MAX_DNS_MESAGE_SIZE = 65535
 _DNS_OPT_PAYLOAD_SIZE = 1232
 
@@ -187,6 +187,8 @@ def make_response(
     if answered_local:
         result.flags |= dns.flags.AA
 
+    max_size = 512
+
     if query is not None:
         result.id = query.id
         result.set_opcode(query.opcode())
@@ -199,6 +201,8 @@ def make_response(
             result.flags |= dns.flags.CD
 
         if query.edns >= 0:
+            max_size = query.payload
+
             result.use_edns(
                 payload=_DNS_OPT_PAYLOAD_SIZE,
                 request_payload=query.payload
@@ -224,7 +228,7 @@ def make_response(
         if raw_question is not None:
             result.question.append(raw_question)
 
-    return result.to_wire(prefer_truncation=truncate)
+    return result.to_wire(prefer_truncation=truncate, max_size=max_size)
 
 
 def into_upstream(query: bytes) -> bytes:
