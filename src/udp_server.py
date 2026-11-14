@@ -37,26 +37,23 @@ async def start_udp_server(
 
     If `host` is None, the server will bind to all interfaces,
     both IPv4 and IPv6, with a single dual-stack socket.
-    If dual-stack is not supported, raises OSError.
+
+    Otherwise, will enforce single-family address family that matches
+    the host address.
+
+    Raises OSError (including if dual-stack is not supported).
     '''
 
-    kwargs = {}
-
     if host is None:
-        kwargs['sock'] = _create_dualstack_wildcart_udp_socket(port)
+        sock = _create_dualstack_wildcart_udp_socket(port)
     else:
-        kwargs['local_addr'] = (host, port)
-
-        if ':' in host:
-            kwargs['family'] = socket.AF_INET6  # IPv6-only
-        else:
-            kwargs['family'] = socket.AF_INET  # IPv4-only
+        sock = _create_single_stack_udp_socket(host, port)
 
     loop = asyncio.get_running_loop()
 
     transport, _ = await loop.create_datagram_endpoint(
         lambda: _UdpProtocol(request_callback),
-        **kwargs
+        sock=sock
     )
 
     return transport
@@ -76,4 +73,25 @@ def _create_dualstack_wildcart_udp_socket(port: int) -> socket.socket:
 
         raise OSError(
             f'Dual-stack IPv6 socket binding failed on port {port}: {e}'
+        ) from e
+
+
+def _create_single_stack_udp_socket(host: str, port: int) -> socket.socket:
+    try:
+        if ':' in host:
+            family = socket.AF_INET6  # IPv6-only
+        else:
+            family = socket.AF_INET  # IPv4-only
+
+        sock = socket.socket(family, socket.SOCK_DGRAM)
+
+        if family == socket.AF_INET6:
+            sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind((host, port))
+        return sock
+    except OSError as e:
+        raise OSError(
+            f'Single-stack socket binding failed on {host}:{port}: {e}'
         ) from e
