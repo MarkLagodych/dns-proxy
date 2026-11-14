@@ -12,6 +12,11 @@ import dns.rrset
 import dns.wire
 
 
+_MIN_DNS_MESSAGE_SIZE = 512
+_MAX_DNS_MESAGE_SIZE = 65535
+_DNS_OPT_PAYLOAD_SIZE = 1232
+
+
 class DnsParseBaseError(Exception):
     def __init__(self, msg: str):
         super().__init__(f'DNS message parse error: {msg}')
@@ -110,7 +115,7 @@ def get_question(src: bytes) -> dns.rrset.RRset:
 def parse_query(src: bytes) -> dns.message.Message:
     '''Raises various exceptions that tell exactly what's wrong'''
 
-    if len(src) < 12:
+    if len(src) < _MIN_DNS_MESSAGE_SIZE:
         raise DnsTooShortError()
 
     flags = get_flags(src)
@@ -194,7 +199,10 @@ def make_response(
             result.flags |= dns.flags.CD
 
         if query.edns >= 0:
-            result.use_edns(payload=query.payload)
+            result.use_edns(
+                payload=_DNS_OPT_PAYLOAD_SIZE,
+                request_payload=query.payload
+            )
     else:
         assert raw_query is not None
         client_id = get_client_id(raw_query)
@@ -232,7 +240,7 @@ def validate_response(
 ) -> str | None:
     '''Returns the error message or None.'''
 
-    if not 12 <= len(response) <= 65535:
+    if not _MIN_DNS_MESSAGE_SIZE <= len(response) <= _MAX_DNS_MESAGE_SIZE:
         return f'wrong size: {len(response)}'
 
     flags = get_flags(response)

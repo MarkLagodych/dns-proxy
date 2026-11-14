@@ -142,7 +142,7 @@ class DnsResolver():
         except DnsOtherParseError as e:
             debug(e)
             return Verdict.INVALID, make_response(
-                dns.rcode.SERVFAIL,
+                dns.rcode.FORMERR,
                 raw_query=data,
                 raw_question=e.question,
                 truncate=truncate
