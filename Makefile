@@ -1,5 +1,8 @@
-# Generated with the help of Gemini (ISA Project Gem)
+# Generated with the help of Gemini (ISA Project Gem),
+# result reviewed and corrected
+
 VENV_DIR = .venv
+ACTIVATE = $(VENV_DIR)/bin/activate
 PYTHON = $(VENV_DIR)/bin/python
 PIP = $(VENV_DIR)/bin/pip
 
@@ -10,17 +13,18 @@ all: isa-dnsproxy
 NixDevShellName:
 	@echo python
 
-$(VENV_DIR)/bin/activate: requirements.txt
+$(ACTIVATE): requirements.txt
 	python3 -m venv $(VENV_DIR)
 	$(PIP) install --no-cache-dir -r requirements.txt
-	touch $(VENV_DIR)/bin/activate
+	touch $(ACTIVATE)
 
-isa-dnsproxy: $(VENV_DIR)/bin/activate
-	@echo '#!/bin/sh' > isa-dnsproxy
+isa-dnsproxy: $(ACTIVATE)
+	@echo '#!/usr/bin/env bash' > isa-dnsproxy
+	@echo 'source $(ACTIVATE)' >> isa-dnsproxy
 	@echo 'exec $(PYTHON) -m src.main "$$@"' >> isa-dnsproxy
 	@chmod +x isa-dnsproxy
 
-test: $(VENV_DIR)/bin/activate
+test: $(ACTIVATE)
 	$(PYTHON) -m pytest
 
 clean:

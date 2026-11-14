@@ -11,13 +11,15 @@ TODO most of the teacher-provided RFCs
 ## Use of AI
 
 - Gemini with ISA Project Gem:
-  + Makefile; result reviewed and tested
+  + Makefile; result reviewed and corrected
   + code review & bug fixing
   + work planning (completed/pending task points, time-to-finish estimation)
   + study of DNS, used RFCs, and the task
-  + study of used libraries (argparse, asyncio, dnspython) and their code
+  + study of Python language and its standard libraries (argparse, asyncio)
   + naming (code identifiers and modules)
   + mentoring questions (including checking my answers)
+- Gemini:
+  + study of used libraries (dnspython) and their code
 - GitHub Copilot
   + code review & bug fixing
 - ChatGPT:
