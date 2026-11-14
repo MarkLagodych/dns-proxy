@@ -83,8 +83,8 @@ def get_is_response(flags: int) -> bool:
     return (flags & (0b1 << 15)) != 0
 
 
-def get_op_code(flags: int) -> int:
-    return (flags & (0b1111 << 11)) >> 11
+def get_op_code(flags: int) -> dns.opcode.Opcode:
+    return dns.opcode.Opcode((flags & (0b1111 << 11)) >> 11)
 
 
 def get_recursion_desired(flags: int) -> bool:
@@ -95,7 +95,19 @@ def get_checking_disabled(flags: int) -> bool:
     return (flags & (0b1 << 4)) != 0
 
 
-def parse_question(src: bytes) -> dns.message.Message:
+def get_response_code(flags: int) -> dns.rcode.Rcode:
+    return dns.rcode.Rcode(flags & 0b1111)
+
+
+def get_question(src: bytes) -> dns.rrset.RRset:
+    # From the dnspython source (dns.message._WireReader._get_question):
+    parser = dns.wire.Parser(src, current=12)
+    name = parser.get_name(None, decompress=False)
+    qtype, qclass = parser.get_struct('!HH')
+    return dns.rrset.RRset(name, qclass, qtype)
+
+
+def parse_query(src: bytes) -> dns.message.Message:
     '''Raises various exceptions that tell exactly what's wrong'''
 
     if len(src) < 12:
@@ -116,15 +128,7 @@ def parse_question(src: bytes) -> dns.message.Message:
         raise DnsMultipleQuestionsError()
 
     try:
-        parser = dns.wire.Parser(src, current=12)
-
-        # From the dnspython source (dns.message._WireReader._get_question):
-        question_name = parser.get_name(None, decompress=False)
-        question_type, question_class = parser.get_struct('!HH')
-
-        question = dns.rrset.RRset(
-            question_name, question_class, question_type
-        )
+        question = get_question(src)
     except Exception as e:
         raise DnsQuestionParseError(str(e)) from e
 
@@ -148,7 +152,7 @@ def make_response(
     raw_query: bytes | None = None,
     raw_question: dns.rrset.RRset | None = None,
     answered_local: bool = False
-) -> dns.message.Message:
+) -> bytes:
     result = dns.message.Message()
     result.set_rcode(rcode)
     result.flags |= dns.flags.QR | dns.flags.RA
@@ -176,7 +180,7 @@ def make_response(
 
         result.id = client_id
 
-        result.set_opcode(dns.opcode.Opcode(opcode))
+        result.set_opcode(opcode)
 
         if recursion_desired:
             result.flags |= dns.flags.RD
@@ -187,7 +191,7 @@ def make_response(
         if raw_question is not None:
             result.question.append(raw_question)
 
-    return result
+    return result.to_wire()
 
 
 def into_upstream(query: bytes) -> bytes:
@@ -199,7 +203,7 @@ def from_upstream(response: bytes, client_id: int) -> bytes:
 
 
 def validate_response(
-    response: bytes, question: dns.message.Message
+    response: bytes, query: dns.message.Message
 ) -> str | None:
     '''Returns the error message or None.'''
 
@@ -221,19 +225,11 @@ def validate_response(
         return f'wrong question count: {question_count}'
 
     try:
-        parser = dns.wire.Parser(response, current=12)
-        name = parser.get_name(None, decompress=False)
-        qtype, qclass = parser.get_struct('!HH')
+        question = get_question(response)
     except Exception as e:
         return f'failed to parse question of the response: {str(e)}'
 
-    if name != question.question[0].name:
-        return f'name mismatch: {name} != {question.question[0].name}'
-
-    if qtype != question.question[0].rdtype:
-        return f'type mismatch: {qtype} != {question.question[0].rdtype}'
-
-    if qclass != question.question[0].rdclass:
-        return f'class mismatch: {qclass} != {question.question[0].rdclass}'
+    if question != query.question[0]:
+        return f'question mismatch: {question} != {query.question[0]}'
 
     return None

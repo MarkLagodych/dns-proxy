@@ -160,17 +160,11 @@ class DnsProxy():
             verdict, answer = await self._processor.process_raw_query(data)
 
             if answer is not None:
-                self._udp_transport.sendto(answer.to_wire(), address)
+                self._udp_transport.sendto(answer, address)
 
             log_answer(address, answer, verdict)
 
             # TODO DNS message truncation handling for UDP requests
-
-        except asyncio.CancelledError:
-
-            # TODO graceful shutdown, send SERVFAIL to the client
-            debug('cancelled')
-            pass
 
         except (BrokenPipeError, ConnectionResetError) as e:
             debug(f'UDP connection from {address} closed by client:', e)
@@ -202,22 +196,15 @@ class DnsProxy():
                 verdict, answer = await self._processor.process_raw_query(data)
 
                 if answer is not None:
-                    answer_bytes = answer.to_wire()
-                    length_prefix = len(answer_bytes).to_bytes(2, 'big')
-                    writer.write(length_prefix + answer_bytes)
+                    length_prefix = len(answer).to_bytes(2, 'big')
+                    writer.write(length_prefix + answer)
                     await writer.drain()
 
                 log_answer(address, answer, verdict)
 
                 if verdict == Verdict.DROPPED:
-                    # Close the connection after sending the response.
+                    # Close the connection after the first dropped request.
                     break
-
-        except asyncio.CancelledError:
-
-            # TODO graceful shutdown, send SERVFAIL to the client
-            debug('cancelled')
-            pass
 
         except (BrokenPipeError, ConnectionResetError) as e:
             debug(f'TCP connection closed by {address}:', e)

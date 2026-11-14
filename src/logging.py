@@ -1,4 +1,6 @@
 from .utils import Verdict
+from .dns_utils import get_flags, get_response_code, get_question, \
+    get_question_count
 
 import dns.rdatatype
 import dns.rcode
@@ -66,7 +68,7 @@ def log_listening_socket(socket: socket):
 
 def log_answer(
     address: tuple[str, int],
-    answer: dns.message.Message | None,
+    answer: bytes | None,
     verdict: Verdict,
 ):
     qname = None
@@ -74,14 +76,12 @@ def log_answer(
     rcode = None
 
     if answer is not None:
-        if len(answer.question) == 0:
-            qname = None
-            qtype = None
-        else:
-            qname = answer.question[0].name
-            qtype = answer.question[0].rdtype
+        rcode = get_response_code(get_flags(answer))
 
-        rcode = answer.rcode()
+        if get_question_count(answer) > 0:
+            question = get_question(answer)
+            qname = question.name
+            qtype = question.rdtype
 
     _log_line(address, qname, qtype, verdict, rcode)
 
