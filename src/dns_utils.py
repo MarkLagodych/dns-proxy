@@ -151,8 +151,30 @@ def make_response(
     query: dns.message.Message | None = None,
     raw_query: bytes | None = None,
     raw_question: dns.rrset.RRset | None = None,
-    answered_local: bool = False
+    answered_local: bool = False,
+    truncate: bool = False
 ) -> bytes:
+    '''
+    Call variants:
+
+    ```
+    # Parsing failed early
+    make_response(rcode, raw_query=a)
+
+    # Parsing failed, but the question was parsed
+    make_response(rcode, raw_query=a, raw_question=b)
+
+    # Parsing succeeded
+    make_response(rcode, query=a)
+    ```
+
+    `answered_local` must be given only if the verdict is LOCAL
+    (which means the proxy answered by using a local zone file,
+    so that the response is authoritative).
+
+    `truncate` must be given in case of DNS over UDP.
+    '''
+
     result = dns.message.Message()
     result.set_rcode(rcode)
     result.flags |= dns.flags.QR | dns.flags.RA
@@ -170,6 +192,9 @@ def make_response(
 
         if query.flags & dns.flags.CD:
             result.flags |= dns.flags.CD
+
+        if query.edns >= 0:
+            result.use_edns(payload=query.payload)
     else:
         assert raw_query is not None
         client_id = get_client_id(raw_query)
@@ -191,7 +216,7 @@ def make_response(
         if raw_question is not None:
             result.question.append(raw_question)
 
-    return result.to_wire()
+    return result.to_wire(prefer_truncation=truncate)
 
 
 def into_upstream(query: bytes) -> bytes:

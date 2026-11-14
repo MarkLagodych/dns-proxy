@@ -121,7 +121,7 @@ class DnsResolver():
         self._blocklist = blocklist
 
     async def process_raw_query(
-        self, data: bytes
+        self, data: bytes, truncate: bool = False
     ) -> tuple[Verdict, bytes | None]:
 
         try:
@@ -132,37 +132,40 @@ class DnsResolver():
         except DnsNotNormalQueryError as e:
             debug(e)
             return Verdict.INVALID, make_response(
-                dns.rcode.NOTIMP, raw_query=data
+                dns.rcode.NOTIMP, raw_query=data, truncate=truncate
             )
         except (DnsMultipleQuestionsError, DnsQuestionParseError) as e:
             debug(e)
             return Verdict.INVALID, make_response(
-                dns.rcode.FORMERR, raw_query=data
+                dns.rcode.FORMERR, raw_query=data, truncate=truncate
             )
         except DnsOtherParseError as e:
             debug(e)
             return Verdict.INVALID, make_response(
-                dns.rcode.SERVFAIL, raw_query=data, raw_question=e.question
+                dns.rcode.SERVFAIL,
+                raw_query=data,
+                raw_question=e.question,
+                truncate=truncate
             )
         except DnsNotInternetClassError as e:
             debug(e)
             return Verdict.INVALID, make_response(
-                dns.rcode.NOTIMP, query=e.message
+                dns.rcode.NOTIMP, query=e.message, truncate=truncate
             )
         except DnsZoneTransferNotSupportedError as e:
             debug(e)
             return Verdict.INVALID, make_response(
-                dns.rcode.REFUSED, query=e.message
+                dns.rcode.REFUSED, query=e.message, truncate=truncate
             )
 
-        return await self.process_query(query)
+        return await self.process_query(query, truncate=truncate)
 
     async def process_query(
-        self, query: dns.message.Message
+        self, query: dns.message.Message, truncate: bool = False
     ) -> tuple[Verdict, bytes | None]:
         if self._blocklist.is_blocked(query.question[0].name):
             return Verdict.BLOCKED, make_response(
-                dns.rcode.NXDOMAIN, query=query
+                dns.rcode.NXDOMAIN, query=query, truncate=truncate
             )
 
         try:
@@ -172,27 +175,27 @@ class DnsResolver():
             if err is not None:
                 debug('Invalid response from upstream:', err)
                 return Verdict.FORWARDED, make_response(
-                    dns.rcode.SERVFAIL, query=query
+                    dns.rcode.SERVFAIL, query=query, truncate=truncate
                 )
 
             return Verdict.FORWARDED, response
         except asyncio.CancelledError:
             debug('Upstream request was cancelled')
             return Verdict.FORWARDED, make_response(
-                dns.rcode.SERVFAIL, query=query
+                dns.rcode.SERVFAIL, query=query, truncate=truncate
             )
         except DnsTooManyUpstreamRequests as e:
             debug('Too many upstream requests:', e)
             return Verdict.FORWARDED, make_response(
-                dns.rcode.SERVFAIL, query=query
+                dns.rcode.SERVFAIL, query=query, truncate=truncate
             )
         except DnsHttpsError as e:
             debug('DNS upstream request failed:', e)
             return Verdict.FORWARDED, make_response(
-                dns.rcode.SERVFAIL, query=query
+                dns.rcode.SERVFAIL, query=query, truncate=truncate
             )
         except Exception as e:
             debug('Unexpected error while forwarding query:', e)
             return Verdict.FORWARDED, make_response(
-                dns.rcode.SERVFAIL, query=query
+                dns.rcode.SERVFAIL, query=query, truncate=truncate
             )

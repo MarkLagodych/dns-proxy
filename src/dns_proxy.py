@@ -157,14 +157,14 @@ class DnsProxy():
         self._register_current_task()
 
         try:
-            verdict, answer = await self._processor.process_raw_query(data)
+            verdict, answer = await self._processor.process_raw_query(
+                data, truncate=True
+            )
 
             if answer is not None:
                 self._udp_transport.sendto(answer, address)
 
             log_answer(address, answer, verdict)
-
-            # TODO DNS message truncation handling for UDP requests
 
         except (BrokenPipeError, ConnectionResetError) as e:
             debug(f'UDP connection from {address} closed by client:', e)
