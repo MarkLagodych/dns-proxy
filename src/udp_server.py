@@ -47,6 +47,11 @@ async def start_udp_server(
     else:
         kwargs['local_addr'] = (host, port)
 
+        if ':' in host:
+            kwargs['family'] = socket.AF_INET6  # IPv6-only
+        else:
+            kwargs['family'] = socket.AF_INET  # IPv4-only
+
     loop = asyncio.get_running_loop()
 
     transport, _ = await loop.create_datagram_endpoint(
