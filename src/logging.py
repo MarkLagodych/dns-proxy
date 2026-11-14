@@ -143,7 +143,12 @@ def _format_rcode(rcode: dns.rcode.Rcode | None) -> str:
     if rcode is None:
         return _NO_VALUE
 
-    return dns.rcode.to_text(rcode)
+    s = dns.rcode.to_text(rcode)
+
+    if s.isnumeric():
+        return f'RCODE{rcode}'  # Assignment-specific format
+
+    return s
 
 
 def _format_verdict(verdict: Verdict) -> str:
