@@ -2,6 +2,7 @@
 Task-specific DNS format parsing and validation utils.
 '''
 
+import dns.exception
 import dns.flags
 import dns.message
 import dns.opcode
@@ -14,7 +15,12 @@ import dns.wire
 
 _MIN_DNS_MESSAGE_SIZE = 12
 _MAX_DNS_MESAGE_SIZE = 65535
-_DNS_OPT_PAYLOAD_SIZE = 1232
+_DNS_MIN_TRUNCATION_SIZE = 512
+_DNS_MAX_TRUNCATION_SIZE = 1232
+
+
+def _clamp(x: int, min_value: int, max_value: int) -> int:
+    return max(min(x, max_value), min_value)
 
 
 class DnsParseBaseError(Exception):
@@ -180,14 +186,17 @@ def make_response(
     `truncate` must be given in case of DNS over UDP.
     '''
 
-    result = dns.message.Message()
+    result = dns.message.Message(0)
     result.set_rcode(rcode)
     result.flags |= dns.flags.QR | dns.flags.RA
 
     if answered_local:
         result.flags |= dns.flags.AA
 
-    max_size = 512
+    max_size = 0  # Use default
+
+    if truncate:
+        max_size = _DNS_MIN_TRUNCATION_SIZE
 
     if query is not None:
         result.id = query.id
@@ -201,10 +210,14 @@ def make_response(
             result.flags |= dns.flags.CD
 
         if query.edns >= 0:
-            max_size = query.payload
+            max_size = _clamp(
+                query.payload,
+                _DNS_MIN_TRUNCATION_SIZE,
+                _DNS_MAX_TRUNCATION_SIZE,
+            )
 
             result.use_edns(
-                payload=_DNS_OPT_PAYLOAD_SIZE,
+                payload=_DNS_MAX_TRUNCATION_SIZE,
                 request_payload=query.payload
             )
     else:
@@ -228,7 +241,15 @@ def make_response(
         if raw_question is not None:
             result.question.append(raw_question)
 
-    return result.to_wire(prefer_truncation=truncate, max_size=max_size)
+    try:
+        r = result.to_wire(max_size=max_size)
+        return r
+
+    except dns.exception.TooBig:
+        result.answer.clear()
+        result.authority.clear()
+        result.flags |= dns.flags.TC
+        return result.to_wire()
 
 
 def into_upstream(query: bytes) -> bytes:
