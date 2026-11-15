@@ -1,5 +1,5 @@
 from .args import parse_args, Args
-from .blocklist import Blocklist
+from .blocklist import Blocklist, load_blocklist
 from .dns_proxy import DnsProxy, ServerStartupError
 from .logging import error, debug
 
@@ -25,7 +25,7 @@ def read_blocklist(blocklist_files: list[str]) -> Blocklist:
     total = Blocklist()
     for blocklist_file in blocklist_files:
         try:
-            blocklist = Blocklist.load(blocklist_file)
+            blocklist = load_blocklist(blocklist_file)
         except Exception as e:
             error(str(e))
             exit(EX_CONFIG)

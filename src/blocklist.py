@@ -104,14 +104,6 @@ class Blocklist:
         return self
 
     @staticmethod
-    def load(file_path: str) -> 'Blocklist':
-        try:
-            with open(file_path) as f:
-                return Blocklist.parse(f.read(), file_path)
-        except (OSError, UnicodeDecodeError) as e:
-            raise ConfigParseError(file_path, 0, f'file read error: {e}')
-
-    @staticmethod
     def parse(source: str, file: str = '<string>') -> 'Blocklist':
         blocklist = Blocklist()
 
@@ -161,3 +153,13 @@ class Blocklist:
                 return True
 
         return False
+
+
+def load_blocklist(file_path: str) -> Blocklist:
+    try:
+        with open(file_path) as f:
+            source = f.read()
+    except Exception as e:
+        raise ConfigParseError(file_path, 0, f'cannot read blocklist: {e}')
+
+    return Blocklist.parse(source, file_path)
