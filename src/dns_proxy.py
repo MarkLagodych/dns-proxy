@@ -1,7 +1,7 @@
 from .args import Args
 from .blocklist import Blocklist
 from .udp_server import start_udp_server
-from .logging import debug, log_listening_socket, log_answer
+from .logging import debug, log_upstream_cap, log_listening_socket, log_answer
 from .dns_resolver import DnsUpstream, DnsResolver
 from .utils import Verdict
 
@@ -67,6 +67,8 @@ class DnsProxy():
             await self._shutdown()  # All exceptions are propagated
 
     async def _startup(self):
+        log_upstream_cap(_MAX_UPSTREAM_REQUESTS)
+
         try:
             self._udp_transport = await start_udp_server(
                 self._handle_udp_request,

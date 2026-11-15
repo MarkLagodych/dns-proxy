@@ -54,6 +54,10 @@ def error(s):
     _log_stderr(f'ERROR: {s}')
 
 
+def log_upstream_cap(max_requests: int):
+    _log_stderr(f'Max allowed concurrent upstream requests: {max_requests}')
+
+
 def log_listening_socket(socket: socket):
     name = socket.getsockname()
 
