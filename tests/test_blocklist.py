@@ -80,3 +80,12 @@ def test_invalid_domain_fails():
         )
 
     assert '<string>:4' in str(ex.value)
+
+
+def test_cannot_block_root():
+    with pytest.raises(ConfigParseError) as ex:
+        Blocklist.parse(
+            '''.'''
+        )
+
+    assert '<string>:1' in str(ex.value)

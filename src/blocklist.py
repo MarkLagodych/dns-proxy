@@ -55,7 +55,8 @@ def _should_ignore_first_token(token: str) -> bool:
 
 def _should_ignore_token(token: str) -> bool:
     # Ignore IPv4 addresses and host names
-    return _NUMERIC_RE.fullmatch(token) is not None or token in _HOST_NAMES
+    return (_NUMERIC_RE.fullmatch(token) is not None and token != '.') \
+        or token in _HOST_NAMES
 
 
 class Blocklist:
