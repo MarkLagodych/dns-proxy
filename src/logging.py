@@ -93,14 +93,24 @@ def _log_line(
     verdict: Verdict,
     rcode: dns.rcode.Rcode | None,
 ):
-    _log_stdout(' '.join([
+    _log_stdout(_format_line(address, name, qtype, verdict, rcode))
+
+
+def _format_line(
+    address: tuple[str, int],
+    name: dns.name.Name | None,
+    qtype: dns.rdatatype.RdataType | None,
+    verdict: Verdict,
+    rcode: dns.rcode.Rcode | None,
+) -> str:
+    return ' '.join([
         _format_timestamp(datetime.now()),
         _format_client(address),
         _format_qname(name),
         _format_qtype(qtype),
         _format_verdict(verdict),
         _format_rcode(rcode),
-    ]))
+    ])
 
 
 def _format_timestamp(timestamp: datetime) -> str:

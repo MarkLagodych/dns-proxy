@@ -6,7 +6,7 @@ ACTIVATE = $(VENV_DIR)/bin/activate
 PYTHON = $(VENV_DIR)/bin/python
 PIP = $(VENV_DIR)/bin/pip
 
-.PHONY: all NixDevShellName clean test
+.PHONY: all NixDevShellName clean test zip
 
 all: isa-dnsproxy
 
@@ -20,8 +20,12 @@ $(ACTIVATE): requirements.txt
 
 isa-dnsproxy: $(ACTIVATE)
 	@echo '#!/usr/bin/env bash' > isa-dnsproxy
-	@echo 'source $(ACTIVATE)' >> isa-dnsproxy
-	@echo 'exec $(PYTHON) -m src.main "$$@"' >> isa-dnsproxy
+	@echo 'set -eu' >> isa-dnsproxy
+	@echo 'S="$${BASH_SOURCE[0]}"' >> isa-dnsproxy
+	@echo 'D="$$(dirname -- "$$S")"' >> isa-dnsproxy
+	@echo 'SCRIPT_DIR="$$(cd -- "$$D" && pwd)"' >> isa-dnsproxy
+	@echo 'export PYTHONPATH="$$SCRIPT_DIR$${PYTHONPATH:+:$$PYTHONPATH}"' >> isa-dnsproxy
+	@echo 'exec "$$SCRIPT_DIR/$(PYTHON)" -m src.main "$$@"' >> isa-dnsproxy
 	@chmod +x isa-dnsproxy
 
 test: $(ACTIVATE)
@@ -29,3 +33,6 @@ test: $(ACTIVATE)
 
 clean:
 	rm -rf $(VENV_DIR) isa-dnsproxy __pycache__ .pytest_cache
+
+zip:
+	zip xlagodm00.zip $(git ls-files)
