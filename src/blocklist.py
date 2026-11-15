@@ -1,20 +1,12 @@
 from .common_config import ConfigParseError
 
-from dns.name import Name
+import dns.name
 
 import re
 from typing import Iterable
 
-
-_MAX_NAME_LEN = 253  # excluding the optional trailing dot
-_MAX_LABELS = 127
-_MAX_LABEL_LEN = 63
-
-_WHITESPACE_CHARS = ' \t\r\n\f\v'
-_WHITESPACE_RE = re.compile(r'[ \t\r\n\f\v]+')
-
-# Labels in blocklists are strictly ASCII-only
-_LABEL_RE = re.compile(r'[A-Za-z0-9_-]+')
+# Domain names in blocklists are strictly ASCII-only
+_DOMAIN_RE = re.compile(r'[A-Za-z0-9_\-\.]+')
 
 # IPv4 addresses that must be ignored
 _NUMERIC_RE = re.compile(r'[0-9.]+')
@@ -36,37 +28,24 @@ _HOST_NAMES = {
 
 
 def _split_tokens(line: str) -> list[str]:
-    line = line.split('#')[0]
-    line = line.strip(_WHITESPACE_CHARS)
-    tokens = _WHITESPACE_RE.split(line)
-    return list(filter(lambda s: len(s) > 0, tokens))
+    line = line.split('#', maxsplit=1)[0]
+    return line.split()
 
 
-def _validate_domain_name(domain: str) -> str | None:
-    '''Returns None on success, or an error message on failure'''
+class _ParseError(Exception):
+    pass
 
-    if len(domain) == 0:
-        return 'empty'
 
-    if len(domain) > _MAX_NAME_LEN:
-        return f'name too long, max allowed {_MAX_NAME_LEN}'
+def _parse_domain_name(domain: str) -> dns.name.Name:
+    '''Returns a dns.name.Name on success, or raises _ParseError on failure'''
 
-    labels = domain.split('.')
+    if not _DOMAIN_RE.fullmatch(domain) or domain == '.':
+        raise _ParseError('is empty or contains invalid characters')
 
-    if len(labels) > _MAX_LABELS:
-        return f'too many domain labels, max allowed {_MAX_LABELS}'
-
-    for label in labels:
-        if len(label) == 0:
-            return 'empty domain label'
-
-        if len(label) > _MAX_LABEL_LEN:
-            return f'domain label too long, max allowed {_MAX_LABEL_LEN}'
-
-        if not _LABEL_RE.fullmatch(label):
-            return 'domain label must consist of alphanums, `-`, and `_` only'
-
-    return None
+    try:
+        return dns.name.from_text(domain)
+    except Exception as e:
+        raise _ParseError(f'failed to parse: {e}')
 
 
 def _should_ignore_first_token(token: str) -> bool:
@@ -77,13 +56,6 @@ def _should_ignore_first_token(token: str) -> bool:
 def _should_ignore_token(token: str) -> bool:
     # Ignore IPv4 addresses and host names
     return _NUMERIC_RE.fullmatch(token) is not None or token in _HOST_NAMES
-
-
-def _strip_last_dot(domain: str) -> str:
-    if domain.endswith('.'):
-        return domain[:-1]
-
-    return domain
 
 
 class Blocklist:
@@ -112,11 +84,10 @@ class Blocklist:
 
         return blocklist
 
-    def add(self, domain: str):
-        '''Forcibly adds a domain to the blocklist, bypassing validation.'''
+    def add(self, domain: dns.name.Name):
+        domain = domain.canonicalize().relativize(dns.name.root)
 
-        labels = tuple(domain.encode('ascii').lower().split(b'.'))
-        self.entries.add(labels)
+        self.entries.add(domain.labels)
 
     def _parse_line(self, file: str, lineno: int, line: str):
         tokens = _split_tokens(line)
@@ -131,25 +102,20 @@ class Blocklist:
             if _should_ignore_token(token):
                 continue
 
-            domain = _strip_last_dot(token)
-
-            err = _validate_domain_name(domain)
-            if err is not None:
+            try:
+                name = _parse_domain_name(token)
+            except _ParseError as e:
                 raise ConfigParseError(
-                    file, lineno, f'invalid domain name {token}: {err}'
+                    file, lineno, f'invalid domain name {token}: {e}'
                 )
 
-            self.add(domain)
+            self.add(name)
 
-    def is_blocked(self, name: Name) -> bool:
-        labels = tuple([label.lower() for label in name.labels])
+    def is_blocked(self, name: dns.name.Name) -> bool:
+        name = name.canonicalize().relativize(dns.name.root)
 
-        if len(labels) > 0 and len(labels[-1]) == 0:
-            # The optional trailing dot produces an empty label, remove it
-            labels = labels[:-1]
-
-        for i in reversed(range(len(labels))):
-            if labels[i:] in self.entries:
+        for i in reversed(range(len(name))):
+            if name[i:] in self.entries:
                 return True
 
         return False
