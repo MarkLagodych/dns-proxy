@@ -45,7 +45,7 @@ TODO Reference formatting style
   + naming (code identifiers and modules)
   + mentoring questions (including checking my answers)
 - Gemini:
-  + study of used libraries (dnspython) and their code
+  + study of used libraries (dnspython, pytest) and their code
 - GitHub Copilot
   + code review & bug fixing
   + test data generation

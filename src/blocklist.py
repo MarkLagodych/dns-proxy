@@ -113,17 +113,20 @@ class Blocklist:
 
     @staticmethod
     def parse(source: str, file: str = '<string>') -> 'Blocklist':
-        entries: set[tuple[bytes, ...]] = set()
+        blocklist = Blocklist()
 
         for lineno, line in enumerate(source.splitlines(), 1):
-            Blocklist._parse_line(file, lineno, line, entries)
+            blocklist._parse_line(file, lineno, line)
 
-        return Blocklist(entries)
+        return blocklist
 
-    @staticmethod
-    def _parse_line(
-        file: str, lineno: int, line: str, entries: set[tuple[bytes, ...]]
-    ):
+    def add(self, domain: str):
+        '''Forcibly adds a domain to the blocklist, bypassing validation.'''
+
+        labels = tuple(domain.encode('ascii').lower().split(b'.'))
+        self.entries.add(labels)
+
+    def _parse_line(self, file: str, lineno: int, line: str):
         tokens = _split_tokens(line)
 
         if len(tokens) == 0:
@@ -144,11 +147,7 @@ class Blocklist:
                     file, lineno, f'invalid domain name {token}: {err}'
                 )
 
-            domain = domain.lower()
-
-            labels = tuple(domain.encode('ascii').split(b'.'))
-
-            entries.add(labels)
+            self.add(domain)
 
     def is_blocked(self, name: Name) -> bool:
         labels = tuple([label.lower() for label in name.labels])

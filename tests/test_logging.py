@@ -59,6 +59,8 @@ def test_regex():
 
 
 def test_rcode():
+    assert logging._format_rcode(None) == '-'
+
     for rcode in range(16):
         if rcode in dns.rcode.Rcode:
             assert logging._format_rcode(dns.rcode.Rcode(rcode)) \
