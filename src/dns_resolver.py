@@ -120,7 +120,7 @@ class DnsResolver():
         self._upstream = upstream
         self._blocklist = blocklist
 
-    async def process_raw_query(
+    async def resolve_raw_query(
         self, data: bytes, truncate: bool = False
     ) -> tuple[Verdict, bytes | None]:
 
@@ -155,9 +155,9 @@ class DnsResolver():
                 dns.rcode.REFUSED, query=e.message
             )
 
-        return await self.process_query(query, truncate=truncate)
+        return await self.resolve_query(query, truncate=truncate)
 
-    async def process_query(
+    async def resolve_query(
         self, query: dns.message.Message, truncate: bool = False
     ) -> tuple[Verdict, bytes | None]:
         if self._blocklist.is_blocked(query.question[0].name):

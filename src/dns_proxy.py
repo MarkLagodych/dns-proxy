@@ -157,7 +157,7 @@ class DnsProxy():
         self._register_current_task()
 
         try:
-            verdict, answer = await self._processor.process_raw_query(
+            verdict, answer = await self._processor.resolve_raw_query(
                 data, truncate=True
             )
 
@@ -193,7 +193,7 @@ class DnsProxy():
                     reader.readexactly(length), timeout=_TCP_CONN_IDLE_TIMEOUT
                 )
 
-                verdict, answer = await self._processor.process_raw_query(data)
+                verdict, answer = await self._processor.resolve_raw_query(data)
 
                 if answer is not None:
                     length_prefix = len(answer).to_bytes(2, 'big')
