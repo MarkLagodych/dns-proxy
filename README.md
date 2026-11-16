@@ -1,5 +1,8 @@
 # DNS proxy with DoH forwarding and filtering
 
+<!-- Created with the help of GitHub Copilot.
+The result was viewed & edited by a human. -->
+
 ## Overview
 
 `isa-dnsproxy` is a DNS proxy that forwards queries from Do53 clients
@@ -92,23 +95,70 @@ These are steps for manual development and testing of the program.
 Note: running PyTest strictly requires using `python -m pytest` instead of raw
 `pytest` so that it finds the sources.
 
-## Implemented features and design decisions
+## Main design decisions
 
-<!-- TODO: Describe the implemented functionality and explain the design
-decisions for local authoritative answers, blocklist precedence, DoH
-forwarding, error handling, and startup/shutdown behavior. -->
+The program loads command-line arguments, blocklists, and zone files before
+constructing or starting the proxy. This makes configuration and file-format
+errors fail before the first listening socket is created; configuration errors
+exit with `EX_CONFIG`, while socket startup errors are reported as
+`EX_UNAVAILABLE`.
 
-## Architecture and concurrency
+`DnsProxy` composes the local resolver, blocklist, and upstream resolver behind
+one request processor. It owns one UDP transport and one TCP server on the
+configured address and port, and reports the listening sockets only after both
+transports have started successfully. Local and blocked queries can therefore
+be handled without involving the upstream, while only queries that need
+recursive resolution use the DoH component.
 
-<!-- TODO: Describe the modules, asyncio event-loop architecture, UDP/TCP
-listeners, per-request tasks, upstream concurrency limit, and how slow
-clients or upstream requests are prevented from blocking unrelated queries. -->
+Because `asyncio`'s UDP transport API does not support dual-stack operation,
+the assignment's requirement to support the unspecified address was fulfilled
+by implementing a custom `UdpServer` class that manually configures the
+IPv6/IPv4/dual-stack properties of the listening socket.
+Just like the standard TCP server, it handles each incoming datagram
+in a separate coroutine, so that each request can be cancelled gracefully.
+
+Zone file and DNS request parsing is done using the `dnspython` library for
+simplicity.
+However, the program validates the format before the actual parsing, so that it
+strictly follows the assignment requirements, and it only supports a subset of
+the formats, as specified in the assignment.
+
+Forwarding is done manually using the `httpx2` library because the built-in
+`dnspython` forwarding functionality is not configurable, it followed HTTP
+redirects and used special environment variables not specified
+in the assignment.
+
+## Concurrency architecture
+
+This program uses Python's built-in concurrency mechanism of
+`async`/`await` and the `asyncio` standard library.
+This mechanism uses stackless coroutines, where each coroutine is a state
+machine that keeps its execution state and local variables on the heap.
+
+The program runs the asyncio's event loop with `asyncio.run()` on a single
+thread, and each incoming TCP/UDP connection automatically creates
+a new coroutine running inside that event loop in that thread.
+
+Each asynchronous I/O operation uses an `await` statement to suspend
+the coroutine until the operation is complete,
+allowing the event loop to run other coroutines in the meantime.
+Thus a slow upstream server or a slow client does not block the entire program,
+and the program can handle many concurrent connections efficiently.
+
+The most notable concurrency design decision is how the tasks are cancelled:
+when the program receives a signal, the signal handler calls `DnsProxy.stop()`,
+which cancels all running tasks. In each task, the `asyncio.CancelledError`
+exception is raised at the next `await` statement, and the task can handle
+the exception to clean up resources and exit gracefully.
 
 ## Libraries
 
-<!-- TODO: For every non-standard library, document its project URL, exact
-version, license, and responsibility in this project, including dnspython,
-httpx2, and pytest. -->
+- [dnspython](https://github.com/rthalley/dnspython) 2.9.2 (ISC license):
+  DNS message parsing, validation, and serialization.
+- [httpx2](https://github.com/pydantic/httpx2) 2.16 (BSD-3-Clause license):
+  HTTP/1.1 client for DoH forwarding and TLS certificate verification.
+- [pytest](https://github.com/pytest-dev/pytest) 9.2.0 (MIT license):
+  automated testing framework.
 
 ## DNS message handling
 
@@ -144,6 +194,7 @@ capture was made without exposing credentials or unrelated traffic. -->
 ## Known limitations
 
 - The proxy only supports a maximum of 70 concurrent upstream requests.
+  This is to avoid DoH server overload and to limit memory usage.
 
 ## References
 
