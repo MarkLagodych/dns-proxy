@@ -1,7 +1,7 @@
 # DNS proxy with DoH forwarding and filtering
 
 <!-- Created with the help of GitHub Copilot.
-The result was viewed & edited by a human. -->
+The result was reviewed & edited by a human. -->
 
 ## Overview
 
@@ -162,15 +162,58 @@ the exception to clean up resources and exit gracefully.
 
 ## DNS message handling
 
-<!-- TODO: Explain validation order, supported verdicts and response flags,
-question/OPT handling, DoH request and response validation, client-ID
-replacement, and UDP truncation rules for EDNS and non-EDNS queries. -->
+The resolver first performs lightweight header and question checks, then lets
+`dnspython` parse the complete message. Parsing errors are represented by
+specific exceptions so the resolver can distinguish dropped messages from
+invalid ones and select the corresponding response code. A question that was
+read successfully before a later parse error is retained for the response and
+logging.
+
+All responses constructed by the proxy go through one `make_response()`
+function. It accepts either a fully parsed query, or the original bytes plus a
+partially parsed question for invalid input. It copies the client ID, opcode,
+and relevant recursion flags, adds the response flags, and optionally adds
+local answer/authority records and a bare EDNS record.
+
+For a valid query, resolution checks the local zones first, then the blocklist,
+and only then forwards the original DNS wire message to DoH with its ID set to
+zero. The returned message is checked for a valid response and matching
+question before the client's ID is restored. Upstream failures, invalid
+responses, cancellation, and the request limit are represented as forwarded
+`SERVFAIL` responses.
+
+The UDP path uses the same `truncate_response()` helper for generated local
+responses and accepted upstream responses, rather than truncating DNS
+sections in place. If the selected limit is exceeded, it builds a new message
+containing the original header and question with `TC` set, preserving EDNS
+only when the query had it. TCP responses bypass this truncation step.
 
 ## Zones and local resolution
 
-<!-- TODO: Explain the zone-file subset and validation, how zones and records
-are stored and looked up, longest-apex selection, CNAME chain handling,
-negative SOA responses, and any optional record types supported. -->
+Zone files are validated against the required restricted master-file syntax
+before being parsed by `dnspython`. The validation checks directives, the origin,
+the first SOA record, owner scope, TTL consistency, address and domain values,
+and mandatory record data. The resulting `dnspython` `Zone` objects retain the
+record sets and their original TTLs; `dnspython` supports all registered IANA
+record types, while this project gives explicit validation rules to the
+mandatory types.
+
+Loaded zones are indexed by their canonical apex labels. A query is answered
+from the longest matching apex, so nested zones take precedence over their
+parent zone; duplicate apexes are rejected during startup. Names and
+record-data targets are canonicalized when responses are built, and relative
+targets are emitted as absolute names.
+
+For a matching name, the resolver returns the requested record set or all
+record sets for `ANY`. A name with another record type, or a name that exists
+only as an ancestor of a record, gets `NOERROR` with the zone SOA in the
+authority section. A missing name gets `NXDOMAIN` with the same negative SOA,
+whose TTL is limited by the SOA minimum.
+
+For non-`CNAME` and non-`ANY` queries, CNAMEs are followed for at most eight
+hops while targets remain in loaded zones. Each CNAME is included once; a
+loop, an external target, or the hop limit ends the chain with `NOERROR`
+without adding a negative SOA.
 
 ## DoH resolver verification
 
