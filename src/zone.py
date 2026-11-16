@@ -264,17 +264,6 @@ class _ZoneValidator:
         self._validate_ttl(self._next_token(tokens))
 
 
-class ZoneSet:
-    def __init__(self):
-        self.zones: dict[Name, Zone] = {}
-
-    def add(self, zone: Zone):
-        assert zone.origin is not None, 'zone must have an origin'
-        self.zones[zone.origin] = zone
-
-    # TODO
-
-
 def parse_zone(source: str, file_path: str = '<string>') -> Zone:
     '''Raises ConfigParseError if fails to parse the source.'''
 

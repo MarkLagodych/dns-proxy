@@ -1,6 +1,7 @@
 from .args import parse_args, Args
 from .blocklist import Blocklist, load_blocklist
-from .zone import Zone, ZoneSet, load_zone
+from .zone import Zone, load_zone
+from .zone_set import ZoneSet
 from .dns_proxy import DnsProxy, ServerStartupError
 from .logging import error, debug
 
