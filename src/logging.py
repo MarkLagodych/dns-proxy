@@ -50,8 +50,8 @@ def debug(*args):
     _log_stderr('DEBUG: ' + ' '.join(strings))
 
 
-def error(s):
-    _log_stderr(f'ERROR: {s}')
+def error(s: str):
+    _log_stderr(s)
 
 
 def log_upstream_cap(max_requests: int):
