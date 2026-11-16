@@ -215,18 +215,22 @@ hops while targets remain in loaded zones. Each CNAME is included once; a
 loop, an external target, or the hop limit ends the chain with `NOERROR`
 without adding a negative SOA.
 
-## DoH resolver verification
+## Used DoH resolvers
 
-<!-- TODO: Name the public DoH resolver tested against, give its URL, and
-document how POST, application/dns-message content negotiation, TLS
-certificate verification, HTTP/1.1 behavior, and response correctness were
-verified. -->
+The public Google DNS server (https://dns.google/dns-query) was used.
+Its correct behavior was verified during debugging by inspecting its
+response message and DNS data payloads.
 
 ## Testing
 
-<!-- TODO: Document the automated test command, environment and dependency
-versions, test topology, covered normal and edge cases, representative input
-and expected/actual output, and comparison with dig or another DNS tool. -->
+The tests are fully automated and can be run with the following command:
+
+```sh
+make test
+```
+
+Only individual unit tests for offline features are implemented,
+so the testing environment is not required to have network access.
 
 ## Network capture
 
@@ -248,7 +252,7 @@ capture was made without exposing credentials or unrelated traffic. -->
 - MOCKAPETRIS, Paul. RFC 1035: Domain Names - Implementation and Specification, 1987. https://www.rfc-editor.org/rfc/rfc1035
 - GUSTAFSSON, Andreas. RFC 3597: Handling of Unknown DNS Resource Record (RR) Types, 2003. https://www.rfc-editor.org/rfc/rfc3597
 
-## Use of AI
+## AI usage
 
 - Gemini with ISA Project Gem:
   + Makefile; result reviewed and corrected
@@ -256,13 +260,14 @@ capture was made without exposing credentials or unrelated traffic. -->
   + work planning (completed/pending task points, time-to-finish estimation)
   + study of DNS, used RFCs, and the task
   + study of Python language and its standard libraries (argparse, asyncio)
-  + naming (code identifiers and modules)
+  + naming suggestions (code identifiers and modules)
   + mentoring questions (including checking my answers)
 - Gemini:
   + study of used libraries (dnspython, pytest) and their code
 - GitHub Copilot
   + code review & bug fixing
   + test data generation
+  + documentation generation; result reviewed and corrected
 - ChatGPT:
   + tech stack selection
     (based on DNS library ecosystem and language async features)
