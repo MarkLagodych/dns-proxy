@@ -234,9 +234,42 @@ so the testing environment is not required to have network access.
 
 ## Network capture
 
-<!-- TODO: Add a tcpdump or tshark excerpt showing one client DNS query and
-the corresponding HTTPS exchange with the upstream, and explain how the
-capture was made without exposing credentials or unrelated traffic. -->
+Commands used for capturing:
+```sh
+sudo tcpdump -i any -nn 'port 5300 or (port 443 and host 8.8.8.8)'
+```
+```sh
+./isa-dnsproxy -u https://8.8.8.8/dns-query -p 5300
+```
+```sh
+dig @127.0.0.1 -p 5300 www.fit.vut.cz A
+```
+
+The captured communication:
+
+1. The client request:
+```
+23:03:04.754106 lo    In  IP 127.0.0.1.36975 > 127.0.0.1.5300: UDP, length 55
+```
+2. The upstream communication (shortened for brevity):
+```
+23:03:04.895058 wlp3s0 Out IP 192.168.0.31.42094 > 8.8.8.8.443: Flags [S], seq 2618765324, win 64240, options [mss 1460,sackOK,TS val 3501172855 ecr 0,nop,wscale 7], length 0
+23:03:04.915403 wlp3s0 In  IP 8.8.8.8.443 > 192.168.0.31.42094: Flags [S.], seq 885263237, ack 2618765325, win 65535, options [mss 1412,sackOK,TS val 1360549793 ecr 3501172855,nop,wscale 8], length 0
+23:03:04.915435 wlp3s0 Out IP 192.168.0.31.42094 > 8.8.8.8.443: Flags [.], ack 1, win 502, options [nop,nop,TS val 3501172876 ecr 1360549793], length 0
+23:03:04.917519 wlp3s0 Out IP 192.168.0.31.42094 > 8.8.8.8.443: Flags [.], seq 1:1401, ack 1, win 502, options [nop,nop,TS val 3501172878 ecr 1360549793], length 1400
+...............
+23:03:05.038133 wlp3s0 In  IP 8.8.8.8.443 > 192.168.0.31.42094: Flags [P.], seq 5721:6767, ack 1922, win 1045, options [nop,nop,TS val 1360549917 ecr 3501172979], length 1046
+23:03:05.041145 wlp3s0 Out IP 192.168.0.31.42094 > 8.8.8.8.443: Flags [F.], seq 1922, ack 6767, win 614, options [nop,nop,TS val 3501173001 ecr 1360549917], length 0
+```
+3. The client response:
+```
+23:03:05.044067 lo    In  IP 127.0.0.1.5300 > 127.0.0.1.36975: UDP, length 59
+```
+4. The TCP connection teardown:
+```
+23:03:05.056642 wlp3s0 In  IP 8.8.8.8.443 > 192.168.0.31.42094: Flags [F.], seq 6767, ack 1923, win 1045, options [nop,nop,TS val 1360549935 ecr 3501173001], length 0
+23:03:05.056722 wlp3s0 Out IP 192.168.0.31.42094 > 8.8.8.8.443: Flags [.], ack 6768, win 614, options [nop,nop,TS val 3501173017 ecr 1360549935], length 0
+```
 
 ## Known limitations
 
