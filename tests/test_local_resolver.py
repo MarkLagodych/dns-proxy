@@ -5,6 +5,7 @@ import dns.name
 import dns.rdataclass
 import dns.rdatatype
 import dns.rcode
+import pytest
 
 from src.local_resolver import LocalResolver
 from src.zone import parse_zone
@@ -148,3 +149,43 @@ def test_resolve_builds_responses_from_zone_rrsets():
 
         assert response is not None
         assert dns.message.from_wire(response).rcode() == dns.rcode.NOERROR
+
+
+def test_add_rejects_duplicate_zone_apex():
+    resolver = LocalResolver()
+    resolver.add(parse_zone(
+        '''$ORIGIN example.com.
+$TTL 60
+@ SOA ns.example.com. hostmaster.example.com. 1 2 3 4 5'''
+    ))
+
+    with pytest.raises(ValueError):
+        resolver.add(parse_zone(
+            '''$ORIGIN EXAMPLE.COM.
+$TTL 60
+@ SOA ns.example.com. hostmaster.example.com. 2 2 3 4 5'''
+        ))
+
+
+def test_resolve_circular_cnames_once_each():
+    resolver = LocalResolver()
+    resolver.add(parse_zone(
+        '''$ORIGIN example.com.
+$TTL 60
+@ SOA ns.example.com. hostmaster.example.com. 1 2 3 4 5
+first CNAME second.example.com.
+second CNAME first.example.com.'''
+    ))
+
+    draft = resolver._resolve(_query('first.example.com.', 'A'))
+
+    assert draft is not None
+    assert draft.rcode == dns.rcode.NOERROR
+    assert [rrset.name for rrset in draft.answer] == [
+        dns.name.from_text('first.example.com.'),
+        dns.name.from_text('second.example.com.'),
+    ]
+    assert _rrset_types(draft) == [
+        dns.rdatatype.CNAME,
+        dns.rdatatype.CNAME,
+    ]

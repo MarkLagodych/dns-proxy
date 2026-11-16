@@ -34,11 +34,25 @@ class _ZoneValidator:
     def validate(self):
         for lineno, line in enumerate(self.source.splitlines(), 1):
             self.lineno = lineno
-            self._validate_line(line)
+
+            try:
+                self._validate_line(line)
+            except ConfigParseError as e:
+                e.message += f' (source: {line})'
+                raise e
+            except Exception as e:
+                raise ConfigParseError(
+                    self.file_path, lineno, f'{e} (source: {line})'
+                ) from e
 
         self._validate_whole()
 
-    def _error(self, message: str):
+    def _error(self, message: str, e: Exception | None = None):
+        if e is not None:
+            raise ConfigParseError(
+                self.file_path, self.lineno, message + ' ' + str(e)
+            ) from e
+
         raise ConfigParseError(self.file_path, self.lineno, message)
 
     def _validate_whole(self):
@@ -87,7 +101,7 @@ class _ZoneValidator:
         try:
             self.origin = dns.name.from_text(argument, origin=None)
         except Exception as e:
-            self._error(f'invalid $ORIGIN value {argument}: {e}')
+            self._error(f'invalid $ORIGIN value {argument}', e)
 
         if not self.origin.is_absolute():
             self._error(f'$ORIGIN value {argument} must be absolute')
@@ -122,7 +136,7 @@ class _ZoneValidator:
 
             ttl = self.ttl
 
-        if token == 'IN':
+        if token.upper() == 'IN':
             token = self._next_token(tokens)
 
         rdtype = self._parse_rdtype(token)
@@ -171,6 +185,8 @@ class _ZoneValidator:
             if not owner.is_absolute():
                 self._error('SOA record owner must be absolute')
 
+            self.origin = owner.canonicalize()
+
     def _validate_duplicate_ttl(self, owner: Name, rdtype: RdataType, ttl: int):
         if (owner, rdtype) in self.record_ttls:
             prev_ttl = self.record_ttls[(owner, rdtype)]
@@ -184,7 +200,7 @@ class _ZoneValidator:
         try:
             return dns.name.from_text(token, origin=self.origin)
         except Exception as e:
-            self._error(f'invalid owner name {token}: {e}')
+            self._error(f'invalid owner name {token}:', e)
 
     def _validate_domain(self, token: str):
         _ = self._parse_domain(token)
@@ -220,7 +236,7 @@ class _ZoneValidator:
         try:
             return RdataType.from_text(token)
         except Exception as e:
-            self._error(f'invalid rdata type {token}: {e}')
+            self._error(f'invalid rdata type {token}:', e)
 
     def _validate_a(self, tokens: Iterator[str]):
         token = self._next_token(tokens)
@@ -228,7 +244,7 @@ class _ZoneValidator:
         try:
             _ = IPv4Address(token)
         except Exception as e:
-            self._error(f'invalid A record address {token}: {e}')
+            self._error(f'invalid A record address {token}:', e)
 
     def _validate_aaaa(self, tokens: Iterator[str]):
         token = self._next_token(tokens)
@@ -236,7 +252,7 @@ class _ZoneValidator:
         try:
             _ = IPv6Address(token)
         except Exception as e:
-            self._error(f'invalid AAAA record address {token}: {e}')
+            self._error(f'invalid AAAA record address {token}:', e)
 
     def _validate_cname(self, tokens: Iterator[str]):
         self._validate_domain(self._next_token(tokens))

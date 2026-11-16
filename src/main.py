@@ -29,6 +29,7 @@ def read_blocklist(blocklist_files: list[str]) -> Blocklist:
         try:
             blocklist = load_blocklist(blocklist_file)
         except Exception as e:
+            debug('failed to parse blocklist file', e)
             error(str(e))
             exit(EX_CONFIG)
 
@@ -43,11 +44,11 @@ def read_zones(zone_files: list[str]) -> LocalResolver:
     for zone_file in zone_files:
         try:
             zone = load_zone(zone_file)
+            local_resolver.add(zone)
         except Exception as e:
+            debug('failed to parse zone file', e)
             error(str(e))
             exit(EX_CONFIG)
-
-        local_resolver.add(zone)
 
     return local_resolver
 

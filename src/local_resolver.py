@@ -38,11 +38,19 @@ class LocalResolver:
         self.zones: dict[tuple[bytes, ...], Zone] = {}
 
     def add(self, zone: Zone):
-        '''The zone's origin must not be None and must be canonicalized!'''
+        '''
+        The zone's origin must not be None and must be canonicalized!
+
+        If the zone's origin is already present in the resolver, raises
+        ValueError.
+        '''
 
         assert zone.origin is not None, 'zone must have an origin'
 
         origin = zone.origin.relativize(dns.name.root)
+
+        if origin.labels in self.zones:
+            raise ValueError(f'zone for {origin} already exists')
 
         self.zones[origin.labels] = zone
 
@@ -153,7 +161,7 @@ class LocalResolver:
         answer section.
         '''
 
-        visited = {name.canonicalize().relativize(dns.name.root)}
+        visited = {name.canonicalize().derelativize(dns.name.root)}
 
         for _hop in range(_MAX_CNAME_HOPS):
             cname_record = self._get_record(zone, name, RdataType.CNAME)
@@ -229,9 +237,6 @@ class LocalResolver:
         local_name = record[0].target  # type: ignore
 
         assert zone.origin is not None
-        if local_name.is_absolute():
-            return local_name.canonicalize()
-
         return local_name.derelativize(zone.origin).canonicalize()
 
     def _add_soa_authority(self, draft: _ResponseDraft, zone: Zone):
