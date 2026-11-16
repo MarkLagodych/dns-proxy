@@ -239,7 +239,8 @@ def make_response(
         if raw_question is not None:
             result.question.append(raw_question)
 
-    return result.to_wire()
+    # Do not truncate here
+    return result.to_wire(max_size=_MAX_DNS_MESAGE_SIZE)
 
 
 def replace_client_id(message: bytes, client_id: int) -> bytes:

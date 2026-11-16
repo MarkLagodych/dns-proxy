@@ -10,6 +10,7 @@ import dns.rrset
 from dns.rdataset import Rdataset
 
 from .dns_utils import make_response
+from .logging import debug
 
 
 _MAX_CNAME_HOPS = 8
@@ -57,7 +58,8 @@ class LocalResolver:
                 return None
 
             return response_draft.build()
-        except Exception:
+        except Exception as e:
+            debug(f"Error resolving query", e)
             return None
 
     def find_zone(self, name: Name) -> Zone | None:
