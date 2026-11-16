@@ -6,6 +6,7 @@ from dns.rdataclass import RdataClass
 from dns.rcode import Rcode
 from dns.rdatatype import RdataType
 from dns.rrset import RRset
+import dns.rrset
 
 from .dns_utils import make_response
 
@@ -66,12 +67,37 @@ class LocalResolver:
 
         name = name.canonicalize().relativize(dns.name.root)
 
-        for i in range(len(name)):
+        # +1 makes sure we also check the root zone (empty labels) if it exists
+        for i in range(len(name) + 1):
             zone = self.zones.get(name[i:])
             if zone is not None:
                 return zone
 
         return None
+
+    def exists(self, zone: Zone, name: Name) -> bool:
+        '''
+        Returns True if the given name owns a record or its ancestor owns
+        a record.
+        '''
+
+        assert zone.origin is not None
+
+        name = name.canonicalize().relativize(dns.name.root)
+
+        if not name.is_subdomain(zone.origin):
+            return False
+
+        local_name = name.relativize(zone.origin)
+
+        if zone.get_node(local_name) is not None:
+            return True
+
+        for node_name in zone.nodes:
+            if node_name.is_subdomain(local_name):
+                return True
+
+        return False
 
     def _resolve(self, query: Message) -> _ResponseDraft | None:
         question = query.question[0]
@@ -88,41 +114,64 @@ class LocalResolver:
         draft = _ResponseDraft(query)
 
         if question.rdtype not in (RdataType.CNAME, RdataType.ANY):
-            zone, name = self._follow_cnames(
-                draft, zone, name, question.rdtype
-            )
+            zone, name = self._follow_cnames(draft, zone, name)
 
         if zone is None:
-            return draft  # CNAME chain followed outside local zones
+            return draft  # CNAME chain looped or escaped the zones, NOERROR
+
+        found = False
+
+        if question.rdtype == RdataType.ANY:
+            records = self._get_all_records(zone, name)
+            draft.answer.extend(records)
+
+            if len(records) > 0:
+                found = True
+
+        else:
+            record = self._get_record(zone, name, question.rdtype)
+            if record is not None:
+                draft.answer.append(record)
+                found = True
+
+        if not found:
+            if not self.exists(zone, name):
+                draft.rcode = Rcode.NXDOMAIN
+            self._add_soa_authority(draft, zone)
 
         return draft
 
     def _follow_cnames(
-        self, draft: _ResponseDraft, zone: Zone, name: Name, rdtype: RdataType
+        self, draft: _ResponseDraft, zone: Zone, name: Name
     ) -> tuple[Zone | None, Name]:
         '''
         Follows CNAMEs in the zone until a non-CNAME record is found or the
         maximum number of hops is reached. Adds all CNAMEs to the draft's
         answer section.
         '''
+
+        visited = {name.canonicalize().relativize(dns.name.root)}
+
         for _hop in range(_MAX_CNAME_HOPS):
-            data = self._get_record(zone, name, rdtype)
-            if data is not None:
+            cname_record = self._get_record(zone, name, RdataType.CNAME)
+            if cname_record is None:
                 return zone, name
 
-            cname_data = self._get_record(zone, name, RdataType.CNAME)
-            if cname_data is None:
-                break
+            draft.answer.append(cname_record)
 
-            name = self._get_cname_target(zone, cname_data)
+            target = self._get_cname_target(zone, cname_record)
+            if target in visited:
+                return None, name  # CNAME loop detected, NOERROR
 
-            next_zone = self.find_zone(name)
+            visited.add(target)
+
+            next_zone = self.find_zone(target)
             if next_zone is None:
-                return next_zone, name  # No error!
+                return None, name  # CNAME outside all zones, NOERROR
 
             zone = next_zone
+            name = target
 
-        draft.rcode = Rcode.NXDOMAIN
         return zone, name
 
     def _get_record(
@@ -133,8 +182,34 @@ class LocalResolver:
 
         return zone.get_rrset(local_name, rdtype)
 
+    def _get_all_records(
+        self, zone: Zone, name: Name
+    ) -> list[RRset]:
+        assert zone.origin is not None
+        local_name = name.canonicalize().relativize(zone.origin)
+
+        node = zone.get_node(local_name)
+
+        if node is None:
+            return []
+
+        return [
+            dns.rrset.from_rdata_list(name, rdataset.ttl, list(rdataset))
+            for rdataset in node.rdatasets
+        ]
+
     def _get_cname_target(self, zone: Zone, record: RRset) -> Name:
         local_name = record[0].target  # type: ignore
 
         assert zone.origin is not None
         return local_name.derelativize(zone.origin).canonicalize()
+
+    def _add_soa_authority(self, draft: _ResponseDraft, zone: Zone):
+        '''Appends the zone SOA record to the authority section.'''
+
+        assert zone.origin is not None
+        soa = self._get_record(zone, zone.origin, RdataType.SOA)
+        assert soa is not None, 'zone must have an SOA record'
+
+        soa.ttl = min(soa.ttl, soa[0].minimum)  # type: ignore
+        draft.authority.append(soa)
