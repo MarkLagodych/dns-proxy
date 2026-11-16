@@ -7,6 +7,7 @@ from dns.rcode import Rcode
 from dns.rdatatype import RdataType
 from dns.rrset import RRset
 import dns.rrset
+from dns.rdataset import Rdataset
 
 from .dns_utils import make_response
 
@@ -83,7 +84,7 @@ class LocalResolver:
 
         assert zone.origin is not None
 
-        name = name.canonicalize().relativize(dns.name.root)
+        name = name.canonicalize()
 
         if not name.is_subdomain(zone.origin):
             return False
@@ -178,9 +179,14 @@ class LocalResolver:
         self, zone: Zone, name: Name, rdtype: RdataType
     ) -> RRset | None:
         assert zone.origin is not None
-        local_name = name.canonicalize().relativize(zone.origin)
 
-        return zone.get_rrset(local_name, rdtype)
+        local_name = name.canonicalize().relativize(zone.origin)
+        record = zone.get_rrset(local_name, rdtype)
+
+        if record is None:
+            return None
+
+        return self._make_absolute_rrset(zone, name.canonicalize(), record)
 
     def _get_all_records(
         self, zone: Zone, name: Name
@@ -194,14 +200,36 @@ class LocalResolver:
             return []
 
         return [
-            dns.rrset.from_rdata_list(name, rdataset.ttl, list(rdataset))
+            self._make_absolute_rrset(zone, name, rdataset)
             for rdataset in node.rdatasets
         ]
+
+    def _make_absolute_rrset(
+        self, zone: Zone, name: Name, rdataset: Rdataset
+    ) -> RRset:
+        assert zone.origin is not None
+
+        def make_absolute(rdata):
+            fields = {
+                field: getattr(rdata, field).derelativize(zone.origin)
+                for field in ('target', 'exchange', 'mname', 'rname')
+                if hasattr(rdata, field)
+            }
+            return rdata.replace(**fields) if fields else rdata
+
+        return dns.rrset.from_rdata_list(
+            name.canonicalize(),
+            rdataset.ttl,
+            [make_absolute(rdata) for rdata in rdataset],
+        )
 
     def _get_cname_target(self, zone: Zone, record: RRset) -> Name:
         local_name = record[0].target  # type: ignore
 
         assert zone.origin is not None
+        if local_name.is_absolute():
+            return local_name.canonicalize()
+
         return local_name.derelativize(zone.origin).canonicalize()
 
     def _add_soa_authority(self, draft: _ResponseDraft, zone: Zone):
