@@ -275,14 +275,8 @@ class ZoneSet:
     # TODO
 
 
-def load_zone(file_path: str) -> Zone:
-    '''Raises ConfigParseError if fails to read or parse the file.'''
-
-    try:
-        with open(file_path) as f:
-            source = f.read()
-    except Exception as e:
-        raise ConfigParseError(file_path, 0, f'failed to read zone file: {e}')
+def parse_zone(source: str, file_path: str = '<string>') -> Zone:
+    '''Raises ConfigParseError if fails to parse the source.'''
 
     validator = _ZoneValidator(source, file_path)
     validator.validate()
@@ -302,3 +296,15 @@ def load_zone(file_path: str) -> Zone:
         ) from e
 
     return zone
+
+
+def load_zone(file_path: str) -> Zone:
+    '''Raises ConfigParseError if fails to read or parse the file.'''
+
+    try:
+        with open(file_path) as f:
+            source = f.read()
+    except Exception as e:
+        raise ConfigParseError(file_path, 0, f'failed to read zone file: {e}')
+
+    return parse_zone(source, file_path)
