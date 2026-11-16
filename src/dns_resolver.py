@@ -167,12 +167,11 @@ class DnsResolver():
 
         local_answer = self._local.resolve(query)
         if local_answer is not None:
-            local_bytes = local_answer.to_wire()
 
             if truncate:
-                local_bytes = truncate_response(local_bytes, query)
+                local_answer = truncate_response(local_answer, query)
 
-            return Verdict.LOCAL, local_bytes
+            return Verdict.LOCAL, local_answer
 
         if self._blocklist.is_blocked(query.question[0].name):
             return Verdict.BLOCKED, make_response(

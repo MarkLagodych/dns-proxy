@@ -270,7 +270,8 @@ def parse_zone(source: str, file_path: str = '<string>') -> Zone:
     validator = _ZoneValidator(source, file_path)
     validator.validate()
 
-    origin = validator.origin
+    assert validator.origin is not None, 'origin must be set after validation'
+    origin = validator.origin.canonicalize()
 
     try:
         zone = dns.zone.from_text(
