@@ -6,11 +6,11 @@ from dns.rdataclass import RdataClass
 
 class LocalResolver:
     def __init__(self):
-        self.zones: dict[Name, Zone] = {}
+        self.zones: dict[tuple[bytes, ...], Zone] = {}
 
     def add(self, zone: Zone):
         assert zone.origin is not None, 'zone must have an origin'
-        self.zones[zone.origin] = zone
+        self.zones[zone.origin.labels] = zone
 
     def resolve(self, query: Message) -> Message | None:
         '''

@@ -14,8 +14,26 @@ def test_valid():
     )
 
 
-def test_no_origin():
+def test_no_origin_invalid():
     with pytest.raises(Exception):
         parse_zone(
             '''@ 6 SOA ns1.example.com. hostmaster.example.com. 5 4 3 2 1'''
+        )
+
+
+def test_relative_origin_invalid():
+    with pytest.raises(Exception):
+        parse_zone(
+            '''$ORIGIN example.com'''
+        )
+
+
+def test_cname_with_other_records_invalid():
+    with pytest.raises(Exception):
+        parse_zone(
+            '''$ORIGIN example.com.
+$TTL 6
+@ SOA ns.example.com. hostmaster.example.com. 5 4 3 2 1
+my.example.com CNAME example.com
+my.example.com A 1.2.3.4'''
         )

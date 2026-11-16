@@ -85,7 +85,7 @@ class _ZoneValidator:
             self._error('$ORIGIN cannot be @')
 
         try:
-            self.origin = dns.name.from_text(argument)
+            self.origin = dns.name.from_text(argument, origin=None)
         except Exception as e:
             self._error(f'invalid $ORIGIN value {argument}: {e}')
 
