@@ -160,6 +160,8 @@ class DnsResolver():
     async def resolve_query(
         self, query: dns.message.Message, truncate: bool = False
     ) -> tuple[Verdict, bytes | None]:
+        # TODO implement zones (resolved before blocklist checks)
+
         if self._blocklist.is_blocked(query.question[0].name):
             return Verdict.BLOCKED, make_response(
                 dns.rcode.NXDOMAIN, query=query,

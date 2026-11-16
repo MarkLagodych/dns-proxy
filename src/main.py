@@ -1,5 +1,6 @@
 from .args import parse_args, Args
 from .blocklist import Blocklist, load_blocklist
+from .zone import Zone, ZoneSet, load_zone
 from .dns_proxy import DnsProxy, ServerStartupError
 from .logging import error, debug
 
@@ -35,12 +36,25 @@ def read_blocklist(blocklist_files: list[str]) -> Blocklist:
     return total
 
 
-# TODO read zone files
+def read_zones(zone_files: list[str]) -> ZoneSet:
+    zone_set = ZoneSet()
+    for zone_file in zone_files:
+        try:
+            zone = load_zone(zone_file)
+        except Exception as e:
+            error(str(e))
+            exit(EX_CONFIG)
+
+        zone_set.add(zone)
+
+    return zone_set
 
 
 def main():
     args = read_args()
     blocklist = read_blocklist(args.blocklist_files)
+    zone_set = read_zones(args.zone_files)
+
     proxy = DnsProxy(args, blocklist)
 
     try:
