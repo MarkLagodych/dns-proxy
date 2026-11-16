@@ -35,4 +35,4 @@ clean:
 	rm -rf $(VENV_DIR) isa-dnsproxy __pycache__ .pytest_cache
 
 zip:
-	zip xlagodm00.zip $(git ls-files)
+	zip xlagodm00.zip $$(git ls-files)
