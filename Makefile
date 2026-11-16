@@ -32,7 +32,7 @@ test: $(ACTIVATE)
 	$(PYTHON) -m pytest
 
 clean:
-	rm -rf $(VENV_DIR) isa-dnsproxy __pycache__ .pytest_cache
+	rm -rf $(VENV_DIR) isa-dnsproxy __pycache__ .pytest_cache *.zip
 
 zip:
 	zip xlagodm00.zip $$(git ls-files)
