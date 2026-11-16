@@ -1,6 +1,7 @@
 from .utils import Verdict
 from logging import debug
 from .blocklist import Blocklist
+from .local_resolver import LocalResolver
 from .dns_utils import \
     parse_query, make_response, replace_client_id, \
     validate_response, truncate_response, \
@@ -116,9 +117,12 @@ class DnsUpstream():
 
 
 class DnsResolver():
-    def __init__(self, upstream: DnsUpstream, blocklist: Blocklist):
+    def __init__(
+        self, upstream: DnsUpstream, blocklist: Blocklist, local: LocalResolver
+    ):
         self._upstream = upstream
         self._blocklist = blocklist
+        self._local = local
 
     async def resolve_raw_query(
         self, data: bytes, truncate: bool = False
@@ -160,7 +164,15 @@ class DnsResolver():
     async def resolve_query(
         self, query: dns.message.Message, truncate: bool = False
     ) -> tuple[Verdict, bytes | None]:
-        # TODO implement zones (resolved before blocklist checks)
+
+        local_answer = self._local.resolve(query)
+        if local_answer is not None:
+            local_bytes = local_answer.to_wire()
+
+            if truncate:
+                local_bytes = truncate_response(local_bytes, query)
+
+            return Verdict.LOCAL, local_bytes
 
         if self._blocklist.is_blocked(query.question[0].name):
             return Verdict.BLOCKED, make_response(

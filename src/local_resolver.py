@@ -4,7 +4,7 @@ from dns.message import Message
 from dns.rdataclass import RdataClass
 
 
-class ZoneSet:
+class LocalResolver:
     def __init__(self):
         self.zones: dict[Name, Zone] = {}
 
@@ -29,4 +29,4 @@ class ZoneSet:
             return None
 
         # TODO
-        raise NotImplementedError('ZoneSet.resolve is not implemented yet')
+        raise NotImplementedError('resolve is not implemented yet')

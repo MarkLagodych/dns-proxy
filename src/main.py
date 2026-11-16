@@ -1,7 +1,7 @@
 from .args import parse_args, Args
 from .blocklist import Blocklist, load_blocklist
 from .zone import Zone, load_zone
-from .zone_set import ZoneSet
+from .local_resolver import LocalResolver
 from .dns_proxy import DnsProxy, ServerStartupError
 from .logging import error, debug
 
@@ -37,8 +37,9 @@ def read_blocklist(blocklist_files: list[str]) -> Blocklist:
     return total
 
 
-def read_zones(zone_files: list[str]) -> ZoneSet:
-    zone_set = ZoneSet()
+def read_zones(zone_files: list[str]) -> LocalResolver:
+    local_resolver = LocalResolver()
+
     for zone_file in zone_files:
         try:
             zone = load_zone(zone_file)
@@ -46,17 +47,17 @@ def read_zones(zone_files: list[str]) -> ZoneSet:
             error(str(e))
             exit(EX_CONFIG)
 
-        zone_set.add(zone)
+        local_resolver.add(zone)
 
-    return zone_set
+    return local_resolver
 
 
 def main():
     args = read_args()
     blocklist = read_blocklist(args.blocklist_files)
-    zone_set = read_zones(args.zone_files)
+    local_resolver = read_zones(args.zone_files)
 
-    proxy = DnsProxy(args, blocklist)
+    proxy = DnsProxy(args, blocklist, local_resolver)
 
     try:
         asyncio.run(run_async(proxy))

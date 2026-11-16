@@ -1,5 +1,6 @@
 from .args import Args
 from .blocklist import Blocklist
+from .local_resolver import LocalResolver
 from .udp_server import start_udp_server
 from .logging import debug, log_upstream_cap, log_listening_socket, log_answer
 from .dns_resolver import DnsUpstream, DnsResolver
@@ -22,9 +23,10 @@ class ServerStartupError(Exception):
 
 
 class DnsProxy():
-    def __init__(self, args: Args, blocklist: Blocklist):
+    def __init__(self, args: Args, blocklist: Blocklist, local: LocalResolver):
         self._args = args
         self._blocklist = blocklist
+        self._local = local
 
         self._tcp_server: asyncio.Server | None = None
         self._udp_transport: asyncio.DatagramTransport | None = None
@@ -50,6 +52,7 @@ class DnsProxy():
         self._processor = DnsResolver(
             blocklist=self._blocklist,
             upstream=self._upstream,
+            local=self._local,
         )
 
     async def run(self):

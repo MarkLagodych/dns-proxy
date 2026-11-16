@@ -2,7 +2,6 @@
 Task-specific DNS format parsing and validation utils.
 '''
 
-import dns.exception
 import dns.flags
 import dns.message
 import dns.opcode
@@ -164,6 +163,8 @@ def make_response(
     raw_query: bytes | None = None,
     raw_question: dns.rrset.RRset | None = None,
     answered_local: bool = False,
+    answer: list[dns.rrset.RRset] | None = None,
+    authority: list[dns.rrset.RRset] | None = None,
 ) -> bytes:
     '''
     Call variants:
@@ -177,11 +178,16 @@ def make_response(
 
     # Parsing succeeded
     make_response(rcode, query=a)
+
+    # Local answer
+    make_response(rcode, query=a, answered_local=True, answer=b, authority=c)
     ```
 
     `answered_local` must be given only if the verdict is LOCAL
     (which means the proxy answered by using a local zone file,
     so that the response is authoritative).
+
+    `answer` and `authority` must be given if `answered_local` is True.
 
     `truncate` must be given in case of DNS over UDP.
     '''
@@ -192,6 +198,12 @@ def make_response(
 
     if answered_local:
         result.flags |= dns.flags.AA
+
+        if answer is not None:
+            result.answer = answer
+
+        if authority is not None:
+            result.authority = authority
 
     if query is not None:
         result.id = query.id
